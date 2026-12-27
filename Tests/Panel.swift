@@ -144,8 +144,17 @@ struct PanelChecks {
         finished.completionID = "run-1"
         finished.answer = "**离线搜索已支持拼音。**\n\n输入「hangzhou」或「hz」，都能找到杭州。\n\n补充了全拼、首字母和无匹配三组用例，已全部通过。"
         let done = Snapshot(sessions: [finished, second, third, fourth])
+        let outside = NSPoint(x: window.frame.minX - 30, y: window.frame.maxY - 60)
+        let resting = NSPoint(x: window.frame.midX, y: window.frame.maxY - 100)
+        controller.trackPointer(at: resting)
         controller.receive(done)
+        for _ in 0..<5 {
+            controller.trackPointer(at: resting)
+            settle(0.1)
+        }
         precondition(model.completion?.id == first.id && model.compactStatus == "已完成")
+        precondition(!model.expanded && model.detail == nil && !window.ignoresMouseEvents)
+        print("PASS a preview covering the cursor remains a single clickable preview")
         precondition(model.size == CGSize(width: 580, height: threeRows) && soundRequests == 1)
         try capture("completed")
         model.filter = .codex
@@ -170,7 +179,8 @@ struct PanelChecks {
         finished.answer = "补齐最终结果"
         controller.receive(Snapshot(sessions: [finished]))
         precondition(model.completion?.answer == finished.answer)
-        controller.hover(true)
+        controller.trackPointer(at: outside)
+        controller.trackPointer(at: resting)
         settle(0.6)
         precondition(model.size == oneRow)
         precondition(model.selected == first.id && model.completion == nil)
@@ -184,12 +194,24 @@ struct PanelChecks {
         model.show(false)
         precondition(model.completion?.completionID == "run-3")
         model.show(true)
+        model.selected = nil
         model.show(false)
         precondition(model.alert == nil)
+        print("PASS returning from preview detail to list and closing does not replay")
+        controller.trackPointer(at: outside)
+        controller.trackPointer(at: NSPoint(x: window.frame.midX, y: window.frame.maxY - 10))
+        precondition(model.peeking)
+        finished.completionID = "run-4"
+        controller.receive(Snapshot(sessions: [finished]))
+        settle(0.5)
+        precondition(!model.expanded && model.completion?.completionID == "run-4")
+        model.show(true, pin: true)
+        precondition(model.pinned && model.detail?.id == first.id)
+        model.show(false)
+        print("PASS pending compact hover cannot replace a new preview, manual opening works")
         model.muted = false
         print("PASS muted, open finished session, do not interrupt settings")
         // Simulate a cursor relocation with no mouseMoved notification.
-        let outside = NSPoint(x: window.frame.minX - 30, y: window.frame.maxY - 60)
         var pointer = outside
         // An earlier alert expiry sampled the real cursor. Start the synthetic move outside.
         controller.trackPointer(at: outside)

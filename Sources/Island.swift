@@ -87,6 +87,8 @@ final class Island: ObservableObject {
         if value, let completion {
             fromPreview = true
             selected = completion.id
+            // Consume this preview even if the user returns to the list before closing.
+            alert = nil
         }
         expanded = value
         if !value {

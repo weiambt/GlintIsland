@@ -26,6 +26,7 @@ final class Application: NSObject, NSApplicationDelegate {
     private var pointerTimer: DispatchSourceTimer?
     private var mouseMonitors: [Any] = []
     private var inside = false
+    private var previousPointer: NSPoint?
     private var suppressHover = false
     private let diagnostics = CommandLine.arguments.contains("--diagnostics")
 
@@ -113,6 +114,11 @@ final class Application: NSObject, NSApplicationDelegate {
     func receive(_ snapshot: Snapshot) {
         let events = model.loaded ? snapshot.alerts(since: model.snapshot) : []
         if let event = events.first(where: { $0.phase == .done }) ?? events.first {
+            if event.phase == .done && !model.expanded {
+                // A pending hover belongs to the old compact island.
+                hoverWork?.cancel()
+                model.peeking = false
+            }
             model.alert = event
             if diagnostics { print("alert", event.agent.rawValue, event.phase.rawValue) }
             if !model.muted && !diagnostics { playSound() }
@@ -169,6 +175,7 @@ final class Application: NSObject, NSApplicationDelegate {
     }
 
     func trackPointer(at point: NSPoint = NSEvent.mouseLocation) {
+        defer { previousPointer = point }
         let frame = panel.frame, size = model.size
         let bounds = NSRect(x: frame.midX - size.width/2, y: frame.maxY - size.height,
                             width: size.width, height: size.height)
@@ -176,6 +183,10 @@ final class Application: NSObject, NSApplicationDelegate {
         if panel.ignoresMouseEvents == hit { panel.ignoresMouseEvents = !hit }
         // A few points of hysteresis prevent accidental closure along rounded edges.
         let over = hit || (inside && bounds.insetBy(dx: -5, dy: -5).contains(point))
+        // A preview can grow around the cursor. Only an actual entry opens details.
+        if over && !inside && model.completion != nil && bounds.contains(previousPointer ?? point) {
+            suppressHover = true
+        }
         if over != inside { hover(over) }
     }
 
