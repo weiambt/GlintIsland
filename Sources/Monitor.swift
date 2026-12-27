@@ -30,10 +30,10 @@ private struct Transcript {
     mutating func read(_ url: URL, size: UInt64) throws {
         let file = try FileHandle(forReadingFrom: url)
         defer { try? file.close() }
-        let skipped = size - offset > Self.limit
+        let skipped = offset == 0 && size > Self.limit
         if skipped {
             // Preserve the original session ID and directory even in a long rollout.
-            if offset == 0, session.agent == .codex,
+            if session.agent == .codex,
                let head = try file.read(upToCount: 256 * 1024),
                let end = head.firstIndex(of: 10), let meta = decode(head[..<end]) {
                 session.ingest(meta)
@@ -51,7 +51,9 @@ private struct Transcript {
             while let end = chunk[begin...].firstIndex(of: 10) {
                 if !dropping {
                     pending.append(chunk[begin..<end])
-                    if pending.count <= Self.limit, let row = decode(pending) { session.ingest(row) }
+                    autoreleasepool {
+                        if pending.count <= Self.limit, let row = decode(pending) { session.ingest(row) }
+                    }
                     pending.removeAll(keepingCapacity: true)
                 }
                 dropping = false
@@ -166,7 +168,9 @@ final class Monitor {
                     log = Transcript(session: Session(agent: agent, key: key, updated: date), inode: inode)
                 }
                 if size != log.offset {
-                    do { try log.read(file, size: size) } catch { continue }
+                    do {
+                        try autoreleasepool { try log.read(file, size: size) }
+                    } catch { continue }
                     log.session.updated = date
                     cache[file] = log
                 }

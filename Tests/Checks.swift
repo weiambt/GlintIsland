@@ -96,6 +96,16 @@ func files() throws {
     """.utf8).write(to:log,options:.atomic)
     let recovered = Monitor(home: home, environment: [:]).scan().sessions.first { $0.agent == .codex }
     check(recovered?.question == "Older prompt" && recovered?.answer == "Result", "prompt before large tool payload")
+    _ = m.scan()
+    try append("""
+    {"type":"event_msg","payload":{"type":"task_started"}}
+    {"type":"event_msg","payload":{"type":"user_message","message":"A new question"}}
+    \(String(repeating:"x", count:2_200_000))
+    {"type":"event_msg","payload":{"type":"task_complete","last_agent_message":"New result"}}
+
+    """)
+    let burst = m.scan().sessions.first { $0.agent == .codex }
+    check(burst?.question == "A new question" && burst?.answer == "New result", "rapid append never pairs a stale prompt with a new reply")
     try fm.removeItem(at: log)
     check(m.scan().sessions.count == 16 && m.scan(at:now.addingTimeInterval(8 * 86400)).sessions.isEmpty, "evict deleted and old files")
 }
