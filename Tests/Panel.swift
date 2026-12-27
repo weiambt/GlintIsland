@@ -45,7 +45,8 @@ struct PanelChecks {
             RunLoop.main.run(until: Date().addingTimeInterval(seconds))
         }
         func capture(_ name: String) throws {
-            settle()
+            // Let the spring reach its final bounds before comparing screenshots.
+            settle(1.0)
             let screen = NSScreen.screens.first!
             precondition(window.frame.maxY == screen.frame.maxY)
             precondition(abs(window.frame.midX - screen.frame.midX) <= 1)
