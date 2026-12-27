@@ -17,6 +17,10 @@ extension Phase {
 final class Island: ObservableObject {
     @Published var snapshot = Snapshot()
     @Published var expanded = false
+    @Published var peeking = false
+    @Published var compactWidth: CGFloat = 268
+    @Published var panelWidth: CGFloat = 660
+    @Published var panelHeight: CGFloat = 492
     @Published var pinned = false
     @Published var settings = false
     @Published var selected: String?
@@ -33,7 +37,21 @@ final class Island: ObservableObject {
         didSet { UserDefaults.standard.set(privacy, forKey: "privacy") }
     }
     var resize: () -> Void = {}
-    var hover: (Bool) -> Void = { _ in }
+    var openHeight: CGFloat {
+        guard !settings && detail == nil else { return panelHeight }
+        let row: CGFloat = privacy ? 55 : 89
+        return min(panelHeight, max(216, 132 + CGFloat(min(visible.count, 6)) * row))
+    }
+    var size: CGSize {
+        if expanded { return CGSize(width: panelWidth, height: openHeight) }
+        return CGSize(width: compactWidth + (peeking ? 8 : 0) + (alert == nil ? 0 : 50),
+                      height: top + (peeking ? 2 : 0))
+    }
+    var compactStatus: String {
+        if let alert { return alert.rawValue }
+        let live = snapshot.sessions.filter { $0.phase.live }.count
+        return live == 0 ? "·" : String(live)
+    }
     var indicator: Phase {
         if let alert { return alert }
         if snapshot.sessions.contains(where: { $0.phase == .waiting }) { return .waiting }
@@ -51,6 +69,7 @@ final class Island: ObservableObject {
     var detail: Session? { snapshot.sessions.first { $0.id == selected } }
 
     func show(_ value: Bool, pin: Bool = false) {
+        peeking = false
         pinned = pin && value
         expanded = value
         if !value { settings = false; selected = nil }
@@ -120,28 +139,41 @@ struct IslandView: View {
     @ObservedObject var model: Island
     @Environment(\.accessibilityReduceMotion) private var reduce
     var body: some View {
-        VStack(spacing: 0) {
-            header
+        let size = model.size
+        let spring = Animation.interpolatingSpring(mass: 1, stiffness: 206, damping: 22)
+        ZStack(alignment: .top) {
             if model.expanded {
-                Group {
-                    if model.settings { preferences }
-                    else if let item = model.detail { detail(item) }
-                    else { list }
+                VStack(spacing: 0) {
+                    header
+                    Group {
+                        if model.settings { preferences }
+                        else if let item = model.detail { detail(item) }
+                        else { list }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    footer
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .transition(.opacity.combined(with: .offset(y: reduce ? 0 : -8)))
-                footer
+                .frame(width: model.panelWidth, height: model.openHeight)
+                .transition(.opacity.combined(with: .scale(scale: 0.93, anchor: .top)))
+            } else {
+                header
+                    .frame(width: size.width, height: size.height)
+                    .contentShape(Rectangle())
+                    .onTapGesture { model.show(true, pin: true) }
+                    .transition(.opacity)
             }
         }
         .font(.system(size: 13))
         .foregroundStyle(.white)
+        .frame(width: size.width, height: size.height, alignment: .top)
         .background(.black)
-        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: model.expanded ? 24 : 15,
-                                          bottomTrailingRadius: model.expanded ? 24 : 15))
-        .contentShape(Rectangle())
-        .onHover { model.hover($0) }
+        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: model.expanded ? 25 : 13,
+                                          bottomTrailingRadius: model.expanded ? 25 : 13))
+        .shadow(color: .black.opacity(model.expanded ? 0.32 : 0), radius: 10, y: 5)
+        .animation(reduce ? nil : (model.peeking ? .easeOut(duration: 0.14) : spring), value: size)
+        .animation(reduce ? nil : spring, value: model.expanded)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .preferredColorScheme(.dark)
-        .animation(reduce ? nil : .spring(duration: 0.26, bounce: 0.14), value: model.expanded)
     }
 
     private var header: some View {
@@ -158,14 +190,14 @@ struct IslandView: View {
                 }
                 ToolButton(icon: "chevron.up", label: "收起") { model.show(false) }
             } else {
-                Text(model.alert?.rawValue ?? model.counts).font(.system(size: 11, weight: .semibold))
+                Text(model.compactStatus).font(.system(size: model.alert == nil ? 14 : 11, weight: .bold)).monospacedDigit()
                     .foregroundStyle(phase == .quiet ? .white.opacity(0.7) : phase.tint)
                     .lineLimit(1)
+                    .padding(.trailing, 3)
             }
         }.padding(.horizontal, model.expanded ? 18 : 13)
-            .frame(height: model.expanded ? max(model.top, 42) : model.top)
-            .contentShape(Rectangle())
-            .onTapGesture { if !model.expanded { model.show(true, pin: true) } }
+            .frame(height: model.expanded ? max(model.top, 42) : model.size.height)
+            .accessibilityLabel(model.expanded ? "微光岛" : "微光岛，" + model.counts)
     }
 
     private var list: some View {

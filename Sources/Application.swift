@@ -22,19 +22,21 @@ final class Application: NSObject, NSApplicationDelegate {
     private var hoverWork: DispatchWorkItem?
     private var alertWork: DispatchWorkItem?
     private var watcher: Watcher?
+    private var mouseMonitors: [Any] = []
     private var inside = false
     private var suppressHover = false
     private let diagnostics = CommandLine.arguments.contains("--diagnostics")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         panel.title = "Glint Island"
-        panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = true
+        panel.hasShadow = false
+        panel.ignoresMouseEvents = true
         panel.isMovable = false
         panel.hidesOnDeactivate = false
         panel.isFloatingPanel = true
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 2)
         panel.acceptsMouseMovedEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         let host = Host(rootView: IslandView(model: model))
@@ -43,11 +45,20 @@ final class Application: NSObject, NSApplicationDelegate {
         model.resize = { [weak self] in
             guard let self else { return }
             if !self.model.expanded { self.suppressHover = self.inside }
-            self.layout()
+            self.trackPointer()
         }
-        model.hover = { [weak self] in self?.hover($0) }
         layout()
         panel.orderFrontRegardless()
+        // Only observe mouse movement. Transparent space around the animation must
+        // pass through to the application underneath, including menu bar clicks.
+        if let token = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved, handler: { [weak self] _ in
+            self?.trackPointer()
+        }) { mouseMonitors.append(token) }
+        if let token = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved, handler: { [weak self] event in
+            self?.trackPointer()
+            return event
+        }) { mouseMonitors.append(token) }
+        trackPointer()
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = status.button {
             button.image = NSImage(systemSymbolName: "capsule.tophalf.filled", accessibilityDescription: "微光岛")
@@ -89,24 +100,41 @@ final class Application: NSObject, NSApplicationDelegate {
         let safe = screen.safeAreaInsets.top
         let gap = (screen.auxiliaryTopRightArea?.minX ?? frame.midX) -
             (screen.auxiliaryTopLeftArea?.maxX ?? frame.midX)
-        let top = max(26, safe)
-        if model.top != top { model.top = top }
-        let w = model.expanded ? min(580, frame.width-16) : max(130, gap + 164)
-        let h = model.expanded ? min(490, frame.height-32) : top
-        panel.setFrame(NSRect(x: floor(frame.midX-w/2), y: frame.maxY-h, width: w, height: h), display: true)
-        panel.invalidateShadow()
+        model.top = max(26, safe + 1)
+        model.compactWidth = max(112, gap + 80)
+        model.panelWidth = min(660, frame.width - 40)
+        model.panelHeight = min(492, frame.height - 48)
+        // A stationary host keeps the camera cutout fixed while SwiftUI animates
+        // the black silhouette. Resizing the NSWindow here would snap its edges.
+        let width = model.panelWidth + 36, height = model.panelHeight + 32
+        panel.setFrame(NSRect(x: floor(frame.midX-width/2), y: frame.maxY-height,
+                              width: width, height: height), display: true)
+    }
+
+    func trackPointer() {
+        let frame = panel.frame, size = model.size
+        let bounds = NSRect(x: frame.midX - size.width/2, y: frame.maxY - size.height,
+                            width: size.width, height: size.height)
+        let point = NSEvent.mouseLocation
+        let hit = bounds.insetBy(dx: 0, dy: -0.5).contains(point)
+        if panel.ignoresMouseEvents == hit { panel.ignoresMouseEvents = !hit }
+        // A few points of hysteresis prevent accidental closure along rounded edges.
+        let over = hit || (inside && bounds.insetBy(dx: -5, dy: -5).contains(point))
+        if over != inside { hover(over) }
     }
 
     func hover(_ value: Bool) {
         inside = value
         hoverWork?.cancel()
         if !value { suppressHover = false }
+        model.peeking = value && !model.expanded && !suppressHover
+        guard !model.pinned, !suppressHover, model.expanded != value else { return }
         let work = DispatchWorkItem { [weak self] in
             guard let self, !self.model.pinned, !self.suppressHover, self.inside == value else { return }
             if self.model.expanded != value { self.model.show(value) }
         }
         hoverWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + (value ? 0.15 : 0.42), execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (value ? 0.21 : 0.34), execute: work)
     }
 
     func toggle() { model.show(!model.expanded, pin: true) }
@@ -129,12 +157,13 @@ final class Application: NSObject, NSApplicationDelegate {
             key, GetApplicationEventTarget(), 0, &shortcut) == noErr
     }
 
-    func applicationDidChangeScreenParameters(_ notification: Notification) { layout() }
+    func applicationDidChangeScreenParameters(_ notification: Notification) { layout(); trackPointer() }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         model.show(true, pin: true)
         return true
     }
     func applicationWillTerminate(_ notification: Notification) {
+        for token in mouseMonitors { NSEvent.removeMonitor(token) }
         watcher?.stop()
         if let shortcut { UnregisterEventHotKey(shortcut) }
     }

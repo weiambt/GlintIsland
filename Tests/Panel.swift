@@ -13,7 +13,7 @@ struct PanelChecks {
         window.contentView = view
         window.backgroundColor = .clear
         window.isOpaque = false
-        model.resize = { controller.layout() }
+        model.resize = {}
         let now = Date()
         let first = Session(agent: .codex, key: UUID().uuidString, updated: now,
             phase: .working, cwd: "/demo/Atlas", title: "让地图支持离线搜索",
@@ -49,16 +49,33 @@ struct PanelChecks {
             view.cacheDisplay(in: view.bounds, to: bitmap)
             let png = bitmap.representation(using: .png, properties: [:])!
             try png.write(to: URL(fileURLWithPath: ".build/" + name + ".png"))
-            print(name, "frame", view.frame.size, "bytes", png.count)
+            print(name, "size", model.size, "host", view.frame.size, "bytes", png.count)
         }
         try capture("compact")
-        precondition(window.frame.height < 60)
+        let compact = model.size
+        precondition(compact.height < 60)
         controller.hover(true)
-        settle()
-        precondition(model.expanded && window.frame.width == 580)
+        settle(0.08)
+        precondition(!model.expanded && model.size.width > compact.width)
+        controller.hover(false)
+        settle(0.28)
+        precondition(!model.expanded && model.size == compact)
+        print("PASS quick pass cancelled before expansion")
+        controller.hover(true)
+        settle(0.16)
+        precondition(model.peeking && !model.expanded)
+        print("peek", model.size)
+        settle(0.4)
+        precondition(model.expanded && model.size.width == 660 && !model.peeking)
+        controller.hover(false)
+        settle(0.12)
+        controller.hover(true)
+        settle(0.4)
+        precondition(model.expanded)
+        print("PASS reentry cancels close")
         try capture("sessions")
         model.filter = .claude
-        precondition(model.visible.count == 2)
+        precondition(model.visible.count == 2 && model.openHeight < model.panelHeight)
         model.filter = nil
         model.selected = second.id
         precondition(model.detail?.answer == second.answer)
