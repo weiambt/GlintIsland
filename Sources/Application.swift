@@ -30,7 +30,7 @@ final class Application: NSObject, NSApplicationDelegate {
     private let diagnostics = CommandLine.arguments.contains("--diagnostics")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        panel.title = "Glint Island"
+        panel.title = Island.displayName
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
@@ -65,12 +65,12 @@ final class Application: NSObject, NSApplicationDelegate {
         trackPointer()
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = status.button {
-            button.image = NSImage(systemSymbolName: "capsule.tophalf.filled", accessibilityDescription: "微光岛")
-                ?? NSImage(systemSymbolName: "waveform", accessibilityDescription: "微光岛")
+            button.image = NSImage(systemSymbolName: "capsule.tophalf.filled", accessibilityDescription: Island.displayName)
+                ?? NSImage(systemSymbolName: "waveform", accessibilityDescription: Island.displayName)
             button.action = #selector(menu)
             button.target = self
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-            button.toolTip = "微光岛 · 点击展开，右键设置"
+            button.toolTip = Island.displayName + " · 点击展开，右键设置"
         }
         registerShortcut()
         watcher = Watcher { [weak self] snapshot in self?.receive(snapshot) }
@@ -131,7 +131,7 @@ final class Application: NSObject, NSApplicationDelegate {
         }
         if model.snapshot != snapshot { model.snapshot = snapshot }
         if !model.loaded { model.loaded = true }
-        status?.button?.toolTip = "微光岛 · " + model.counts + " · 右键设置"
+        status?.button?.toolTip = Island.displayName + " · " + model.counts + " · 右键设置"
         if diagnostics {
             let groups = Dictionary(grouping: snapshot.sessions, by: \.phase)
             let counts = Phase.diagnosticPhases.map { "\($0.rawValue)=\(groups[$0]?.count ?? 0)" }

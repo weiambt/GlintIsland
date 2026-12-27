@@ -5,6 +5,7 @@ struct PanelChecks {
     @MainActor static func main() throws {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
+        precondition(Island.displayName == "Glint Island")
         let working = NSColor(Phase.working.tint).usingColorSpace(.sRGB)!
         let doneColor = NSColor(Phase.done.tint).usingColorSpace(.sRGB)!
         precondition(working.redComponent > 0.9 && working.greenComponent > 0.8 && working.blueComponent < 0.5)
@@ -100,6 +101,10 @@ struct PanelChecks {
         model.snapshot.sessions.append(fourth)
         model.snapshot.sessions[0].question = ""
         try capture("short")
+        model.snapshot.sessions[0].title = String(repeating: "离线搜索与地址匹配", count: 8)
+        model.snapshot.sessions[0].question = String(repeating: "检查地图搜索在不同地区的结果。", count: 20)
+        try capture("long")
+        precondition(model.size == CGSize(width: 580, height: threeRows))
         model.snapshot.sessions[0] = first
         print("PASS three visible rows with fourth accessible")
         model.filter = .claude
@@ -186,6 +191,8 @@ struct PanelChecks {
         // Simulate a cursor relocation with no mouseMoved notification.
         let outside = NSPoint(x: window.frame.minX - 30, y: window.frame.maxY - 60)
         var pointer = outside
+        // An earlier alert expiry sampled the real cursor. Start the synthetic move outside.
+        controller.trackPointer(at: outside)
         controller.startPointerFallback { pointer }
         for dx in [0, -112, 112] as [CGFloat] where abs(dx) < compact.width / 2 {
             pointer = NSPoint(x: window.frame.midX + dx, y: window.frame.maxY - (dx == 0 ? 0 : 12))

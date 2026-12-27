@@ -15,6 +15,7 @@ extension Phase {
 
 @MainActor
 final class Island: ObservableObject {
+    static let displayName = "Glint Island"
     @Published var snapshot = Snapshot()
     @Published var expanded = false
     @Published var peeking = false
@@ -229,7 +230,7 @@ struct IslandView: View {
             if let item = model.alert {
                 Text(model.expanded ? item.agent.rawValue + " " + item.phase.rawValue : item.agent.rawValue)
                     .bold().foregroundStyle(phase.tint).lineLimit(1)
-            } else if model.expanded { Text("微光岛").bold() }
+            } else if model.expanded { Text(Island.displayName).bold() }
             Spacer(minLength: 0)
             if model.expanded {
                 ToolButton(icon: model.muted ? "speaker.slash.fill" : "speaker.wave.2", label: "切换声音") { model.muted.toggle() }
@@ -246,7 +247,7 @@ struct IslandView: View {
             }
         }.padding(.horizontal, model.expanded || model.completion != nil ? 18 : 13)
             .frame(height: model.expanded ? max(model.top, 38) : min(model.top + 5, model.size.height))
-            .accessibilityLabel(model.alert.map { $0.agent.rawValue + " " + $0.phase.rawValue } ?? "微光岛，" + model.counts)
+            .accessibilityLabel(model.alert.map { $0.agent.rawValue + " " + $0.phase.rawValue } ?? Island.displayName + "，" + model.counts)
     }
 
     private var list: some View {
@@ -314,7 +315,7 @@ struct IslandView: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("你").font(.caption.bold()).foregroundStyle(.secondary)
+                        UserBadge()
                         Text(item.question.isEmpty ? "未记录提问" : item.question)
                         Divider()
                         HStack {
@@ -352,7 +353,7 @@ struct IslandView: View {
                         }.disabled(model.hookBusy)
                     }
                     Text(model.hookError ? "无法更新 hooks.json，请检查文件格式和权限。" :
-                         "注册后请在 Codex 的 /hooks 中审核并信任微光岛。未启用时仍通过日志提醒。")
+                         "注册后请在 Codex 的 /hooks 中审核并信任 \(Island.displayName)。未启用时仍通过日志提醒。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 ForEach(Agent.allCases, id: \.self) { agent in
@@ -368,7 +369,7 @@ struct IslandView: View {
                 }
                 Text("只读最近七天的本机日志。超过 15 分钟没有新记录的进行中会话会标为暂无更新。")
                     .font(.caption).foregroundStyle(.secondary)
-                Button("退出微光岛") { NSApp.terminate(nil) }
+                Button("退出 \(Island.displayName)") { NSApp.terminate(nil) }
             }.toggleStyle(.switch).controlSize(.small).padding(22)
         }
     }
@@ -400,6 +401,16 @@ private struct LoginToggle: View {
     }
 }
 
+private struct UserBadge: View {
+    var body: some View {
+        Text("你").font(.system(size: 11, weight: .bold))
+            .foregroundStyle(Color(red: 0.86, green: 0.81, blue: 1))
+            .padding(.horizontal, 5).frame(height: 16)
+            .background(Color(red: 0.22, green: 0.16, blue: 0.35), in: RoundedRectangle(cornerRadius: 5))
+            .fixedSize()
+    }
+}
+
 private struct SessionRow: View {
     static func height(hidden: Bool) -> CGFloat { hidden ? 41 : 71 }
 
@@ -419,7 +430,12 @@ private struct SessionRow: View {
                     Text(item.phase.rawValue).font(.caption.weight(.medium)).foregroundStyle(item.phase.tint).fixedSize()
                 }
                 if !hidden {
-                    if !item.question.isEmpty { Text("你  " + String(item.question.prefix(220))).foregroundStyle(.white.opacity(0.66)) }
+                    if !item.question.isEmpty {
+                        HStack(spacing: 6) {
+                            UserBadge()
+                            Text(String(item.question.prefix(220))).foregroundStyle(.white.opacity(0.8))
+                        }
+                    }
                     Text(!item.activity.isEmpty ? "正在调用  " + item.activity : item.answer.isEmpty ? item.phase.rawValue : String(item.answer.prefix(220)))
                         .foregroundStyle(.white.opacity(0.52))
                 }
