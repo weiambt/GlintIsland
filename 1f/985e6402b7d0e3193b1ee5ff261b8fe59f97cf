@@ -1,0 +1,31 @@
+scripts/test-live.sh
+  s_0de746a27659c9::t_2b99792ddfa8c3 31-33,35,41-42,47
+Resources/Info.plist
+  s_0de746a27659c9::t_5742bb2dda01a4 10-11
+Sources/Monitor.swift
+  s_0de746a27659c9::t_29249be0c09d6c 121-129
+Tests/Panel.swift
+  s_0de746a27659c9::t_f9ce188504d433 69,77-96,107,157-160
+Tests/Checks.swift
+  s_0de746a27659c9::t_155933021ef8b2 76,78
+Sources/Watcher.swift
+  s_0de746a27659c9::t_10a85f357f8962 33-43
+Sources/Island.swift
+  s_0de746a27659c9::t_15343168a0b623 42-44,84-90,372-373,397
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "1f985e6402b7d0e3193b1ee5ff261b8fe59f97cf",
+  "prompts": {},
+  "sessions": {
+    "s_0de746a27659c9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b83f-13df-7e81-8820-0ca90d78815b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiambt <62378914+weiambt@users.noreply.github.com>"
+    }
+  }
+}
