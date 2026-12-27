@@ -166,6 +166,19 @@ struct PanelChecks {
         precondition(model.alert == nil)
         model.muted = false
         print("PASS muted, open finished session, do not interrupt settings")
+        // Simulate a cursor relocation with no mouseMoved notification.
+        let outside = NSPoint(x: window.frame.minX - 30, y: window.frame.maxY - 60)
+        var pointer = outside
+        controller.startPointerFallback { pointer }
+        for dx in [0, -112, 112] as [CGFloat] where abs(dx) < compact.width / 2 {
+            pointer = NSPoint(x: window.frame.midX + dx, y: window.frame.maxY - (dx == 0 ? 0 : 12))
+            settle(0.6)
+            precondition(model.expanded && !window.ignoresMouseEvents)
+            pointer = outside
+            settle(0.7)
+            precondition(!model.expanded && window.ignoresMouseEvents)
+        }
+        print("PASS pointer changes without movement events at top center and sides")
         window.orderOut(nil)
     }
 }

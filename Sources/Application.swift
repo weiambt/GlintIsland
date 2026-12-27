@@ -23,6 +23,7 @@ final class Application: NSObject, NSApplicationDelegate {
     private var hoverWork: DispatchWorkItem?
     private var alertWork: DispatchWorkItem?
     private var watcher: Watcher?
+    private var pointerTimer: DispatchSourceTimer?
     private var mouseMonitors: [Any] = []
     private var inside = false
     private var suppressHover = false
@@ -52,13 +53,15 @@ final class Application: NSObject, NSApplicationDelegate {
         panel.orderFrontRegardless()
         // Only observe mouse movement. Transparent space around the animation must
         // pass through to the application underneath, including menu bar clicks.
-        if let token = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved, handler: { [weak self] _ in
+        let movement: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
+        if let token = NSEvent.addGlobalMonitorForEvents(matching: movement, handler: { [weak self] _ in
             self?.trackPointer()
         }) { mouseMonitors.append(token) }
-        if let token = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved, handler: { [weak self] event in
+        if let token = NSEvent.addLocalMonitorForEvents(matching: movement, handler: { [weak self] event in
             self?.trackPointer()
             return event
         }) { mouseMonitors.append(token) }
+        startPointerFallback()
         trackPointer()
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = status.button {
@@ -117,11 +120,20 @@ final class Application: NSObject, NSApplicationDelegate {
                               width: width, height: height), display: true)
     }
 
-    func trackPointer() {
+    // A cursor can change position without AppKit delivering a movement event.
+    // Check only the latest position and keep the same dwell and exit rules.
+    func startPointerFallback(location: @escaping () -> NSPoint = { NSEvent.mouseLocation }) {
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now(), repeating: .milliseconds(100), leeway: .milliseconds(15))
+        timer.setEventHandler { [weak self] in self?.trackPointer(at: location()) }
+        pointerTimer = timer
+        timer.resume()
+    }
+
+    func trackPointer(at point: NSPoint = NSEvent.mouseLocation) {
         let frame = panel.frame, size = model.size
         let bounds = NSRect(x: frame.midX - size.width/2, y: frame.maxY - size.height,
                             width: size.width, height: size.height)
-        let point = NSEvent.mouseLocation
         let hit = bounds.insetBy(dx: 0, dy: -0.5).contains(point)
         if panel.ignoresMouseEvents == hit { panel.ignoresMouseEvents = !hit }
         // A few points of hysteresis prevent accidental closure along rounded edges.
@@ -169,6 +181,7 @@ final class Application: NSObject, NSApplicationDelegate {
         return true
     }
     func applicationWillTerminate(_ notification: Notification) {
+        pointerTimer?.cancel()
         for token in mouseMonitors { NSEvent.removeMonitor(token) }
         watcher?.stop()
         if let shortcut { UnregisterEventHotKey(shortcut) }
