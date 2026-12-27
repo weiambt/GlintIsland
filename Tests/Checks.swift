@@ -88,6 +88,14 @@ func files() throws {
     try fm.copyItem(at: projects.appendingPathComponent("0.jsonl"), to: projects.appendingPathComponent("duplicate.jsonl"))
     check(m.scan().sessions.filter { $0.phase.live }.count == 16, "16 parallel sessions, duplicate ignored")
     check(m.scan(at:now.addingTimeInterval(1000)).sessions.first?.phase == .quiet, "inactive work times out")
+    try Data("""
+    {"type":"event_msg","payload":{"type":"user_message","message":"Older prompt"}}
+    \(String(repeating:"x",count:2_200_000))
+    {"type":"event_msg","payload":{"type":"task_complete","last_agent_message":"Result"}}
+
+    """.utf8).write(to:log,options:.atomic)
+    let recovered = Monitor(home: home, environment: [:]).scan().sessions.first { $0.agent == .codex }
+    check(recovered?.question == "Older prompt" && recovered?.answer == "Result", "prompt before large tool payload")
     try fm.removeItem(at: log)
     check(m.scan().sessions.count == 16 && m.scan(at:now.addingTimeInterval(8 * 86400)).sessions.isEmpty, "evict deleted and old files")
 }

@@ -30,7 +30,8 @@ private struct Transcript {
     mutating func read(_ url: URL, size: UInt64) throws {
         let file = try FileHandle(forReadingFrom: url)
         defer { try? file.close() }
-        if size - offset > Self.limit {
+        let skipped = size - offset > Self.limit
+        if skipped {
             // Preserve the original session ID and directory even in a long rollout.
             if offset == 0, session.agent == .codex,
                let head = try file.read(upToCount: 256 * 1024),
@@ -62,6 +63,39 @@ private struct Transcript {
             }
         }
         if pending.isEmpty { pending = Data() }
+        if skipped && session.question.isEmpty { recoverPrompt(file, size: size) }
+    }
+
+    // A large tool result can push the question outside the tail. Search only prompt
+    // markers, without decoding older tool outputs or replacing the current turn state.
+    private mutating func recoverPrompt(_ file: FileHandle, size: UInt64) {
+        let count = Int(min(size, 32 * 1024 * 1024))
+        guard (try? file.seek(toOffset: size - UInt64(count))) != nil,
+              let bytes = try? file.read(upToCount: count) else { return }
+        let markers = session.agent == .codex ? ["UserMessage", "user_message", "task_started"] : ["user"]
+        let newline = Data([10])
+        var latest = -1
+        for marker in markers {
+            var end = bytes.count
+            let needle = Data(("\"" + marker + "\"").utf8)
+            while end > latest + 1, let hit = bytes.range(of: needle, options: .backwards, in: (latest + 1)..<end) {
+                let begin = bytes.range(of: newline, options: .backwards, in: 0..<hit.lowerBound)?.upperBound ?? 0
+                end = begin
+                guard let split = bytes.range(of: newline, in: hit.upperBound..<bytes.count),
+                      split.lowerBound - begin <= Self.limit, let row = decode(bytes[begin..<split.lowerBound]) else { continue }
+                if marker == "task_started", (row["payload"] as? Object)?["type"] as? String == marker {
+                    session.question = ""
+                    return
+                }
+                var old = Session(agent: session.agent, key: session.key, updated: session.updated)
+                old.ingest(row)
+                if !old.question.isEmpty {
+                    session.question = old.question
+                    latest = hit.lowerBound
+                    break
+                }
+            }
+        }
     }
 }
 
