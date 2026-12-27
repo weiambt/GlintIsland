@@ -4,12 +4,20 @@ struct Snapshot: Equatable {
     var sessions: [Session] = []
     var quotas: [Quota] = []
     var unavailable: [Agent] = []
+    var scannedAt: Date?
 
     func alerts(since old: Snapshot) -> [Session] {
-        let previous = Dictionary(uniqueKeysWithValues: old.sessions.map { ($0.id, $0.phase) })
-        return sessions.filter {
-            guard let before = previous[$0.id], before != $0.phase else { return false }
-            return $0.phase == .waiting || (before.live && [.done, .failed, .stopped].contains($0.phase))
+        let previous = Dictionary(uniqueKeysWithValues: old.sessions.map { ($0.id, $0) })
+        return sessions.filter { item in
+            let before = previous[item.id]
+            // FSEvents can merge a whole turn into one update. A new completion
+            // still matters when both snapshots say "done" or work went quiet.
+            if item.agent == .codex, item.phase == .done, let turn = item.completionID {
+                if let before { return turn != before.completionID }
+                return old.scannedAt.map { item.updated >= $0 } ?? false
+            }
+            guard let phase = before?.phase, phase != item.phase else { return false }
+            return item.phase == .waiting || (phase.live && [.done, .failed, .stopped].contains(item.phase))
         }
     }
 }
@@ -135,7 +143,7 @@ final class Monitor {
 
     func scan(at now: Date = Date()) -> Snapshot {
         loadTitles()
-        var result = Snapshot()
+        var result = Snapshot(scannedAt: now)
         var byID = [String: Session]()
         var seen = Set<URL>()
         var stamp = ""

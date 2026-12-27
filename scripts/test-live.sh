@@ -28,7 +28,15 @@ observe() {
   exit 1
 }
 observe '进行中=2 等你回答=0 已完成=0 .*codex=1 claude=1'
-printf '%s\n' '{"type":"event_msg","payload":{"type":"task_complete","last_agent_message":"Done"}}' >> "$c"
+printf '%s\n' '{"type":"event_msg","payload":{"type":"task_complete","turn_id":"one","last_agent_message":"Done"}}' >> "$c"
+observe 'alert Codex 已完成'
+printf '%s\n' '{"type":"event_msg","payload":{"type":"task_started"}}' '{"type":"event_msg","payload":{"type":"task_complete","turn_id":"two"}}' >> "$c"
+for _ in {1..80}; do
+  if [ "$(grep -c 'alert Codex 已完成' "$sandbox/log")" -ge 2 ]; then break; fi
+  sleep 0.125
+done
+test "$(grep -c 'alert Codex 已完成' "$sandbox/log")" = 2
+echo 'PASS two Codex alerts including rapid turn'
 printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"AskUserQuestion"}]}}' >> "$a"
 observe '进行中=0 等你回答=1 已完成=1 .*codex=1 claude=1'
 printf '%s\n' '{"type":"assistant","message":{"stop_reason":"end_turn","content":[{"type":"text","text":"Done"}]}}' >> "$a"

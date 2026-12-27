@@ -42,6 +42,7 @@ struct Session: Identifiable, Equatable {
     var activity = ""
     var quotas: [Quota] = []
     var quotaStamp = ""
+    var completionID: String?
     var id: String { agent.rawValue + key }
     var project: String { (cwd as NSString).lastPathComponent }
     var label: String {
@@ -132,6 +133,9 @@ struct Session: Identifiable, Equatable {
             case "task_complete", "turn_completed":
                 reply(text(p["last_agent_message"]))
                 phase = p["error"] == nil || p["error"] is NSNull ? .done : .failed
+                if phase == .done {
+                    completionID = p["turn_id"] as? String ?? (stamp.isEmpty ? nil : stamp)
+                }
                 activity = ""
             case "turn_aborted": phase = .stopped; activity = ""
             case "error": phase = .failed; activity = ""

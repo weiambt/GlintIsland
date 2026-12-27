@@ -17,6 +17,7 @@ final class Application: NSObject, NSApplicationDelegate {
     let model = Island()
     let panel = Panel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                       backing: .buffered, defer: false)
+    var playSound: () -> Void = { NSSound(named: "Pop")?.play() }
     private var status: NSStatusItem!
     private var shortcut: EventHotKeyRef?
     private var hoverWork: DispatchWorkItem?
@@ -74,17 +75,22 @@ final class Application: NSObject, NSApplicationDelegate {
     }
 
     func receive(_ snapshot: Snapshot) {
-        if let event = snapshot.alerts(since: model.snapshot).first, model.loaded {
-            model.alert = event.phase
-            if !model.muted && !diagnostics { NSSound(named: "Pop")?.play() }
+        let events = model.loaded ? snapshot.alerts(since: model.snapshot) : []
+        if let event = events.first(where: { $0.phase == .done }) ?? events.first {
+            model.alert = event
+            if diagnostics { print("alert", event.agent.rawValue, event.phase.rawValue) }
+            if !model.muted && !diagnostics { playSound() }
             alertWork?.cancel()
-            let clear = DispatchWorkItem { [weak self] in self?.model.alert = nil }
+            let clear = DispatchWorkItem { [weak self] in
+                self?.model.alert = nil
+                self?.trackPointer()
+            }
             alertWork = clear
             DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: clear)
         }
         if model.snapshot != snapshot { model.snapshot = snapshot }
         if !model.loaded { model.loaded = true }
-        status.button?.toolTip = "微光岛 · " + model.counts + " · 右键设置"
+        status?.button?.toolTip = "微光岛 · " + model.counts + " · 右键设置"
         if diagnostics {
             let groups = Dictionary(grouping: snapshot.sessions, by: \.phase)
             let counts = Phase.diagnosticPhases.map { "\($0.rawValue)=\(groups[$0]?.count ?? 0)" }
@@ -102,8 +108,8 @@ final class Application: NSObject, NSApplicationDelegate {
             (screen.auxiliaryTopLeftArea?.maxX ?? frame.midX)
         model.top = max(26, safe + 1)
         model.compactWidth = max(112, gap + 80)
-        model.panelWidth = min(660, frame.width - 40)
-        model.panelHeight = min(492, frame.height - 48)
+        model.panelWidth = min(580, frame.width - 40)
+        model.panelHeight = min(412, frame.height - 48)
         // A stationary host keeps the camera cutout fixed while SwiftUI animates
         // the black silhouette. Resizing the NSWindow here would snap its edges.
         let width = model.panelWidth + 36, height = model.panelHeight + 32

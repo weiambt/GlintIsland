@@ -66,7 +66,7 @@ struct PanelChecks {
         precondition(model.peeking && !model.expanded)
         print("peek", model.size)
         settle(0.4)
-        precondition(model.expanded && model.size.width == 660 && !model.peeking)
+        precondition(model.expanded && model.size.width == 580 && model.size.height <= 412 && !model.peeking)
         controller.hover(false)
         settle(0.12)
         controller.hover(true)
@@ -76,6 +76,7 @@ struct PanelChecks {
         try capture("sessions")
         model.filter = .claude
         precondition(model.visible.count == 2 && model.openHeight < model.panelHeight)
+        try capture("two")
         model.filter = nil
         model.selected = second.id
         precondition(model.detail?.answer == second.answer)
@@ -97,6 +98,43 @@ struct PanelChecks {
         controller.toggle()
         precondition(!model.expanded && !model.pinned)
         print("PASS hover, centering, filter, detail, pin, collapse")
+        var soundRequests = 0
+        controller.playSound = { soundRequests += 1 }
+        let pop = NSSound(named: "Pop")!
+        precondition(pop.duration > 0)
+        print("Pop sound resource", pop.duration)
+        var finished = first
+        finished.phase = .done
+        finished.completionID = "run-1"
+        finished.answer = "城市索引测试全部通过，离线搜索已支持拼音。"
+        let done = Snapshot(sessions: [finished])
+        controller.receive(done)
+        precondition(model.completion?.id == first.id && model.compactStatus == "已完成")
+        precondition(model.size.width == 438 && soundRequests == 1)
+        try capture("completed")
+        controller.receive(done)
+        precondition(soundRequests == 1)
+        model.privacy = true
+        precondition(model.size.height == model.top + 5)
+        try capture("redacted")
+        model.privacy = false
+        settle(4.5)
+        precondition(model.alert == nil && model.size == compact)
+        print("PASS Codex card expired after five seconds, one sound request")
+        model.muted = true
+        controller.receive(Snapshot(sessions: [first]))
+        finished.completionID = "run-2"
+        controller.receive(Snapshot(sessions: [finished]))
+        precondition(soundRequests == 1 && model.completion?.id == first.id)
+        model.show(true)
+        precondition(model.selected == first.id && model.completion == nil)
+        model.settings = true
+        finished.completionID = "run-3"
+        controller.receive(Snapshot(sessions: [finished]))
+        precondition(model.settings && model.expanded && model.completion == nil && soundRequests == 1)
+        model.show(false)
+        model.muted = false
+        print("PASS muted, open finished session, do not interrupt settings")
         window.orderOut(nil)
     }
 }

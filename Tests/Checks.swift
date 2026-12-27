@@ -77,6 +77,26 @@ func files() throws {
     try append("{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_complete\"}}\n")
     let last = m.scan()
     check(last.alerts(since:first).count == 1 && m.scan().alerts(since:last).isEmpty, "exactly one completion alert")
+    try append("""
+    {"type":"event_msg","payload":{"type":"task_started"}}
+    {"type":"event_msg","payload":{"type":"task_complete","turn_id":"second"}}
+
+    """)
+    let fast = m.scan()
+    check(fast.alerts(since:last).count == 1, "complete between scans")
+    check(m.scan().alerts(since:fast).isEmpty, "no replay after refresh")
+    try append("{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\"}}\n")
+    let quiet = m.scan(at:now.addingTimeInterval(1000))
+    check(quiet.sessions.first?.phase == .quiet, "silent long task")
+    try append("{\"type\":\"event_msg\",\"payload\":{\"type\":\"turn_completed\",\"turn_id\":\"third\"}}\n")
+    check(m.scan().alerts(since:quiet).count == 1, "completion after 15 minutes of silence")
+    let baseline = m.scan()
+    let freshFile = dir.appendingPathComponent("quick.jsonl")
+    try Data("{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_complete\",\"turn_id\":\"new\"}}\n".utf8).write(to: freshFile)
+    let fresh = m.scan()
+    check(fresh.alerts(since:baseline).count == 1, "first short turn in a new file")
+    check(fresh.alerts(since:Snapshot()).isEmpty, "no alerts for startup history")
+    try fm.removeItem(at:freshFile)
     check(m.scan(at:now.addingTimeInterval(130)).quotas.isEmpty, "expired quota hidden")
     try Data("{\"type\":\"event_msg\",\"payload\":{\"type\":\"turn_aborted\"}}\n".utf8).write(to: log)
     let cut = m.scan().sessions.first

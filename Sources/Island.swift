@@ -19,14 +19,14 @@ final class Island: ObservableObject {
     @Published var expanded = false
     @Published var peeking = false
     @Published var compactWidth: CGFloat = 268
-    @Published var panelWidth: CGFloat = 660
-    @Published var panelHeight: CGFloat = 492
+    @Published var panelWidth: CGFloat = 580
+    @Published var panelHeight: CGFloat = 412
     @Published var pinned = false
     @Published var settings = false
     @Published var selected: String?
     @Published var filter: Agent?
     @Published var message = ""
-    @Published var alert: Phase?
+    @Published var alert: Session?
     @Published var top: CGFloat = 32
     @Published var loaded = false
     @Published var hotKey = true
@@ -39,21 +39,28 @@ final class Island: ObservableObject {
     var resize: () -> Void = {}
     var openHeight: CGFloat {
         guard !settings && detail == nil else { return panelHeight }
-        let row: CGFloat = privacy ? 55 : 89
-        return min(panelHeight, max(216, 132 + CGFloat(min(visible.count, 6)) * row))
+        let row: CGFloat = privacy ? 45 : 75
+        return min(panelHeight, max(194, 110 + CGFloat(min(visible.count, 6)) * row))
+    }
+    var completion: Session? {
+        guard !expanded, alert?.phase == .done else { return nil }
+        return alert
     }
     var size: CGSize {
         if expanded { return CGSize(width: panelWidth, height: openHeight) }
-        return CGSize(width: compactWidth + (peeking ? 8 : 0) + (alert == nil ? 0 : 50),
+        if completion != nil {
+            return CGSize(width: min(438, panelWidth), height: privacy ? top + 5 : top + 82)
+        }
+        return CGSize(width: compactWidth + (peeking ? 8 : 0) + (alert == nil ? 0 : 142),
                       height: top + (peeking ? 2 : 0))
     }
     var compactStatus: String {
-        if let alert { return alert.rawValue }
+        if let alert { return alert.phase.rawValue }
         let live = snapshot.sessions.filter { $0.phase.live }.count
         return live == 0 ? "·" : String(live)
     }
     var indicator: Phase {
-        if let alert { return alert }
+        if let alert { return alert.phase }
         if snapshot.sessions.contains(where: { $0.phase == .waiting }) { return .waiting }
         return snapshot.sessions.contains(where: { $0.phase == .working }) ? .working : .quiet
     }
@@ -71,8 +78,9 @@ final class Island: ObservableObject {
     func show(_ value: Bool, pin: Bool = false) {
         peeking = false
         pinned = pin && value
+        if value, let completion { selected = completion.id }
         expanded = value
-        if !value { settings = false; selected = nil }
+        if !value { settings = false; selected = nil; alert = nil }
         resize()
     }
 
@@ -156,11 +164,22 @@ struct IslandView: View {
                 .frame(width: model.panelWidth, height: model.openHeight)
                 .transition(.opacity.combined(with: .scale(scale: 0.93, anchor: .top)))
             } else {
-                header
-                    .frame(width: size.width, height: size.height)
-                    .contentShape(Rectangle())
-                    .onTapGesture { model.show(true, pin: true) }
-                    .transition(.opacity)
+                VStack(spacing: 0) {
+                    header
+                    if let item = model.completion, !model.privacy {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(item.label).font(.headline).lineLimit(1)
+                            Text(item.answer.isEmpty ? "本轮任务已完成" : String(item.answer.prefix(240)))
+                                .foregroundStyle(.white.opacity(0.76)).lineLimit(2)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 18).padding(.top, 5)
+                    }
+                }
+                .frame(width: size.width, height: size.height, alignment: .top)
+                .contentShape(Rectangle())
+                .onTapGesture { model.show(true, pin: true) }
+                .transition(.opacity)
             }
         }
         .font(.system(size: 13))
@@ -180,7 +199,10 @@ struct IslandView: View {
         let phase = model.indicator
         return HStack(spacing: 7) {
             Sprite(color: phase == .quiet ? .mint : phase.tint, active: phase.live).frame(width: 18, height: 18)
-            if model.expanded { Text("微光岛").bold() }
+            if let item = model.alert {
+                Text(model.expanded ? item.agent.rawValue + " " + item.phase.rawValue : item.agent.rawValue)
+                    .bold().foregroundStyle(phase.tint).lineLimit(1)
+            } else if model.expanded { Text("微光岛").bold() }
             Spacer(minLength: 0)
             if model.expanded {
                 ToolButton(icon: model.muted ? "speaker.slash.fill" : "speaker.wave.2", label: "切换声音") { model.muted.toggle() }
@@ -196,8 +218,8 @@ struct IslandView: View {
                     .padding(.trailing, 3)
             }
         }.padding(.horizontal, model.expanded ? 18 : 13)
-            .frame(height: model.expanded ? max(model.top, 42) : model.size.height)
-            .accessibilityLabel(model.expanded ? "微光岛" : "微光岛，" + model.counts)
+            .frame(height: model.expanded ? max(model.top, 38) : min(model.top + 5, model.size.height))
+            .accessibilityLabel(model.alert.map { $0.agent.rawValue + " " + $0.phase.rawValue } ?? "微光岛，" + model.counts)
     }
 
     private var list: some View {
@@ -222,7 +244,7 @@ struct IslandView: View {
                             .foregroundStyle(.white.opacity(0.64)).lineLimit(1)
                     }
                 }
-            }.padding(.horizontal, 16).padding(.vertical, 8)
+            }.padding(.horizontal, 16).padding(.vertical, 5)
             if model.visible.isEmpty {
                 VStack(spacing: 10) {
                     Image(systemName: "waveform").font(.title).foregroundStyle(.mint)
@@ -319,7 +341,7 @@ struct IslandView: View {
             Spacer()
             Text(model.hotKey ? "⌃ ⌥ G  展开 / 收起" : "快捷键不可用")
         }.font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.6))
-            .padding(.horizontal, 22).frame(height: 42)
+            .padding(.horizontal, 20).frame(height: 34)
     }
 }
 
@@ -346,14 +368,14 @@ private struct SessionRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Sprite(color: item.phase.tint, active: item.phase.live).frame(width: 27, height: 27)
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 8) {
                     Text(hidden ? "已隐藏的会话" : item.label).font(.system(size: 14, weight: .semibold))
                     Spacer(minLength: 4)
                     Text(item.agent.rawValue).font(.caption.bold()).padding(.horizontal, 6).padding(.vertical, 2)
-                        .foregroundStyle(item.agent == .codex ? .blue : .orange)
+                        .fixedSize().foregroundStyle(item.agent == .codex ? .blue : .orange)
                         .background((item.agent == .codex ? Color.blue : .orange).opacity(0.15), in: RoundedRectangle(cornerRadius: 5))
-                    Text(item.phase.rawValue).font(.caption.weight(.medium)).foregroundStyle(item.phase.tint)
+                    Text(item.phase.rawValue).font(.caption.weight(.medium)).foregroundStyle(item.phase.tint).fixedSize()
                 }
                 if !hidden {
                     if !item.question.isEmpty { Text("你  " + String(item.question.prefix(220))).foregroundStyle(.white.opacity(0.66)) }
@@ -363,7 +385,7 @@ private struct SessionRow: View {
             }.lineLimit(1)
             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
         }
-        .padding(.horizontal, 12).padding(.vertical, 12)
+        .padding(.horizontal, 12).padding(.vertical, 7)
         .background(.white.opacity(over ? 0.13 : 0.055), in: RoundedRectangle(cornerRadius: 14))
         .contentShape(Rectangle()).onHover { over = $0 }
     }
