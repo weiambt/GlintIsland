@@ -23,13 +23,20 @@ final class Island: ObservableObject {
     @Published var panelHeight: CGFloat = 412
     @Published var pinned = false
     @Published var settings = false
-    @Published var selected: String?
+    @Published var selected: String? {
+        didSet { if selected == nil { fromPreview = false } }
+    }
+    private var fromPreview = false
     @Published var filter: Agent?
     @Published var message = ""
     @Published var alert: Session?
     @Published var top: CGFloat = 32
     @Published var loaded = false
     @Published var hotKey = true
+    @Published var hookRegistered = false
+    @Published var hookBusy = false
+    @Published var hookError = false
+    var configureHook: (Bool) -> Void = { _ in }
     @Published var muted = UserDefaults.standard.bool(forKey: "muted") {
         didSet { UserDefaults.standard.set(muted, forKey: "muted") }
     }
@@ -38,7 +45,7 @@ final class Island: ObservableObject {
     }
     var resize: () -> Void = {}
     var openHeight: CGFloat {
-        guard !settings && detail == nil else { return panelHeight }
+        guard !settings && (fromPreview || detail == nil) else { return panelHeight }
         let rows = CGFloat(min(visible.count, 3))
         let stride = SessionRow.height(hidden: privacy) + 4
         return min(panelHeight, max(194, 108 + rows * stride))
@@ -48,10 +55,7 @@ final class Island: ObservableObject {
         return alert
     }
     var size: CGSize {
-        if expanded { return CGSize(width: panelWidth, height: openHeight) }
-        if completion != nil {
-            return CGSize(width: min(438, panelWidth), height: privacy ? top + 5 : top + 82)
-        }
+        if expanded || completion != nil { return CGSize(width: panelWidth, height: openHeight) }
         return CGSize(width: compactWidth + (peeking ? 8 : 0) + (alert == nil ? 0 : 142),
                       height: top + (peeking ? 2 : 0))
     }
@@ -79,7 +83,10 @@ final class Island: ObservableObject {
     func show(_ value: Bool, pin: Bool = false) {
         peeking = false
         pinned = pin && value
-        if value, let completion { selected = completion.id }
+        if value, let completion {
+            fromPreview = true
+            selected = completion.id
+        }
         expanded = value
         if !value {
             // A completion that arrived while browsing another page still has
@@ -155,6 +162,7 @@ struct IslandView: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     var body: some View {
         let size = model.size
+        let wide = model.expanded || model.completion != nil
         let spring = Animation.interpolatingSpring(mass: 1, stiffness: 206, damping: 22)
         ZStack(alignment: .top) {
             if model.expanded {
@@ -173,15 +181,7 @@ struct IslandView: View {
             } else {
                 VStack(spacing: 0) {
                     header
-                    if let item = model.completion, !model.privacy {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(item.label).font(.headline).lineLimit(1)
-                            Text(item.answer.isEmpty ? "本轮任务已完成" : String(item.answer.prefix(240)))
-                                .foregroundStyle(.white.opacity(0.76)).lineLimit(2)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 18).padding(.top, 5)
-                    }
+                    if let item = model.completion { preview(item) }
                 }
                 .frame(width: size.width, height: size.height, alignment: .top)
                 .contentShape(Rectangle())
@@ -193,13 +193,33 @@ struct IslandView: View {
         .foregroundStyle(.white)
         .frame(width: size.width, height: size.height, alignment: .top)
         .background(.black)
-        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: model.expanded ? 25 : 13,
-                                          bottomTrailingRadius: model.expanded ? 25 : 13))
-        .shadow(color: .black.opacity(model.expanded ? 0.32 : 0), radius: 10, y: 5)
+        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: wide ? 25 : 13,
+                                          bottomTrailingRadius: wide ? 25 : 13))
+        .shadow(color: .black.opacity(wide ? 0.32 : 0), radius: 10, y: 5)
         .animation(reduce ? nil : (model.peeking ? .easeOut(duration: 0.14) : spring), value: size)
         .animation(reduce ? nil : spring, value: model.expanded)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .preferredColorScheme(.dark)
+    }
+
+    @ViewBuilder private func preview(_ item: Session) -> some View {
+        if model.privacy {
+            Label("隐私模式已隐藏会话内容", systemImage: "lock.fill")
+                .foregroundStyle(.secondary).frame(maxHeight: .infinity)
+        } else {
+            let answer = item.answer.isEmpty ? "本轮任务已完成" : String(item.answer.prefix(1800))
+            let formatted = try? AttributedString(markdown: answer,
+                options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
+            VStack(alignment: .leading, spacing: 10) {
+                Text(item.label).font(.headline).lineLimit(1)
+                Text(formatted ?? AttributedString(answer))
+                    .foregroundStyle(.white.opacity(0.84)).lineSpacing(4)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(14).background(.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 14))
+                    .allowsHitTesting(false)
+                Label("悬停查看详情", systemImage: "cursorarrow").font(.caption).foregroundStyle(.secondary)
+            }.padding(.horizontal, 18).padding(.top, 5).padding(.bottom, 14)
+        }
     }
 
     private var header: some View {
@@ -224,7 +244,7 @@ struct IslandView: View {
                     .lineLimit(1)
                     .padding(.trailing, 3)
             }
-        }.padding(.horizontal, model.expanded ? 18 : 13)
+        }.padding(.horizontal, model.expanded || model.completion != nil ? 18 : 13)
             .frame(height: model.expanded ? max(model.top, 38) : min(model.top + 5, model.size.height))
             .accessibilityLabel(model.alert.map { $0.agent.rawValue + " " + $0.phase.rawValue } ?? "微光岛，" + model.counts)
     }
@@ -323,6 +343,18 @@ struct IslandView: View {
                 Toggle("提醒声音", isOn: Binding(get: { !model.muted }, set: { model.muted = !$0 }))
                 LoginToggle()
                 Divider()
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Codex Stop · " + (model.hookRegistered ? "已注册" : "未注册"))
+                        Spacer()
+                        Button(model.hookRegistered ? "移除" : "注册") {
+                            model.configureHook(!model.hookRegistered)
+                        }.disabled(model.hookBusy)
+                    }
+                    Text(model.hookError ? "无法更新 hooks.json，请检查文件格式和权限。" :
+                         "注册后请在 Codex 的 /hooks 中审核并信任微光岛。未启用时仍通过日志提醒。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 ForEach(Agent.allCases, id: \.self) { agent in
                     HStack {
                         Text(agent == .claude ? "Claude Code" : "Codex")

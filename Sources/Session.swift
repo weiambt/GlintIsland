@@ -43,6 +43,7 @@ struct Session: Identifiable, Equatable {
     var quotas: [Quota] = []
     var quotaStamp = ""
     var completionID: String?
+    var activeTurnID: String?
     var id: String { agent.rawValue + key }
     var project: String { (cwd as NSString).lastPathComponent }
     var label: String {
@@ -117,10 +118,13 @@ struct Session: Identifiable, Equatable {
             key = p["id"] as? String ?? key
             cwd = p["cwd"] as? String ?? cwd
         case "turn_context":
+            activeTurnID = p["turn_id"] as? String ?? activeTurnID
             cwd = p["cwd"] as? String ?? cwd
         case "event_msg":
             switch kind {
-            case "task_started", "turn_started": start()
+            case "task_started", "turn_started":
+                activeTurnID = p["turn_id"] as? String
+                start()
             case "user_message": ask(text(p["message"]))
             case "agent_message": reply(text(p["message"]))
             case "item_completed":

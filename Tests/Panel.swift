@@ -81,6 +81,7 @@ struct PanelChecks {
         print("PASS reentry cancels close")
         try capture("sessions")
         let threeRows = model.openHeight
+        precondition(threeRows == 333)
         precondition(model.visible.count == 4 && model.visible.last?.id == fourth.id)
         func scrollView(in parent: NSView) -> NSScrollView? {
             if let scroll = parent as? NSScrollView { return scroll }
@@ -102,6 +103,7 @@ struct PanelChecks {
         print("PASS three visible rows with fourth accessible")
         model.filter = .claude
         precondition(model.visible.count == 2 && model.openHeight < model.panelHeight)
+        let twoRows = model.size
         try capture("two")
         model.filter = nil
         model.selected = second.id
@@ -111,6 +113,7 @@ struct PanelChecks {
         try capture("private")
         model.selected = nil
         precondition(model.openHeight < 250)
+        let hiddenSize = model.size
         try capture("hidden")
         model.privacy = false
         model.settings = true
@@ -133,16 +136,19 @@ struct PanelChecks {
         var finished = first
         finished.phase = .done
         finished.completionID = "run-1"
-        finished.answer = "城市索引测试全部通过，离线搜索已支持拼音。"
-        let done = Snapshot(sessions: [finished])
+        finished.answer = "**离线搜索已支持拼音。**\n\n输入「hangzhou」或「hz」，都能找到杭州。\n\n补充了全拼、首字母和无匹配三组用例，已全部通过。"
+        let done = Snapshot(sessions: [finished, second, third, fourth])
         controller.receive(done)
         precondition(model.completion?.id == first.id && model.compactStatus == "已完成")
-        precondition(model.size.width == 438 && soundRequests == 1)
+        precondition(model.size == CGSize(width: 580, height: threeRows) && soundRequests == 1)
         try capture("completed")
+        model.filter = .codex
+        precondition(model.size == twoRows)
+        model.filter = nil
         controller.receive(done)
         precondition(soundRequests == 1)
         model.privacy = true
-        precondition(model.size.height == model.top + 5)
+        precondition(model.size == hiddenSize)
         try capture("redacted")
         model.privacy = false
         settle(4.5)
@@ -153,8 +159,18 @@ struct PanelChecks {
         finished.completionID = "run-2"
         controller.receive(Snapshot(sessions: [finished]))
         precondition(soundRequests == 1 && model.completion?.id == first.id)
-        model.show(true)
+        let oneRow = model.size
+        precondition(oneRow == CGSize(width: 580, height: 194))
+        finished.answer = "补齐最终结果"
+        controller.receive(Snapshot(sessions: [finished]))
+        precondition(model.completion?.answer == finished.answer)
+        controller.hover(true)
+        settle(0.6)
+        precondition(model.size == oneRow)
         precondition(model.selected == first.id && model.completion == nil)
+        settle(4.6)
+        precondition(model.alert == nil && model.size == oneRow)
+        print("PASS completion matches hover for one, two, three rows and privacy, stable after timeout")
         model.settings = true
         finished.completionID = "run-3"
         controller.receive(Snapshot(sessions: [finished]))

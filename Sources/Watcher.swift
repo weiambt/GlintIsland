@@ -10,10 +10,17 @@ final class Watcher {
     private var timer: DispatchSourceTimer?
     private let update: (Snapshot) -> Void
     private var pending = false
+    private var stopObserver: NSObjectProtocol?
 
     init(update: @escaping (Snapshot) -> Void) { self.update = update }
 
     func start() {
+        stopObserver = DistributedNotificationCenter.default().addObserver(
+            forName: CodexStop.notification, object: nil, queue: .main
+        ) { [weak self] note in
+            guard let stop = CodexStop(note.userInfo) else { return }
+            self?.queue.async { [weak self] in self?.refresh(stop: stop) }
+        }
         let paths = [monitor.codex.appendingPathComponent("sessions").path,
                      monitor.codex.appendingPathComponent("session_index.jsonl").path,
                      monitor.claude.appendingPathComponent("projects").path]
@@ -51,12 +58,17 @@ final class Watcher {
         queue.asyncAfter(deadline: .now() + 0.25) { [weak self] in
             guard let self else { return }
             self.pending = false
-            let snapshot = autoreleasepool { self.monitor.scan() }
-            DispatchQueue.main.async { self.update(snapshot) }
+            self.refresh()
         }
     }
 
+    private func refresh(stop: CodexStop? = nil) {
+        let snapshot = autoreleasepool { monitor.scan(stop: stop) }
+        DispatchQueue.main.async { self.update(snapshot) }
+    }
+
     func stop() {
+        if let stopObserver { DistributedNotificationCenter.default().removeObserver(stopObserver) }
         timer?.cancel()
         if let stream {
             FSEventStreamStop(stream)

@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 app="dist/GlintIsland.app"
 mkdir -p .build/AppIcon.iconset "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Resources/Info.plist "$app/Contents/"
+install -m 755 scripts/codex-hook.sh "$app/Contents/Resources/"
 plutil -lint "$app/Contents/Info.plist"
 swift scripts/Icon.swift
 iconutil -c icns .build/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"

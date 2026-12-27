@@ -150,7 +150,7 @@ final class Monitor {
         }
     }
 
-    func scan(at now: Date = Date()) -> Snapshot {
+    func scan(at now: Date = Date(), stop: CodexStop? = nil) -> Snapshot {
         loadTitles()
         var result = Snapshot(scannedAt: now)
         var byID = [String: Session]()
@@ -189,6 +189,15 @@ final class Monitor {
                         try autoreleasepool { try log.read(file, size: size) }
                     } catch { continue }
                     log.session.updated = date
+                    cache[file] = log
+                }
+                // A Stop may precede task_complete. Commit the same turn ID to
+                // the cache so a later log refresh cannot alert a second time.
+                if let stop, agent == .codex, log.session.key == stop.session,
+                   log.session.activeTurnID == stop.turn, log.session.phase.live {
+                    log.session.completionID = stop.turn
+                    log.session.phase = .done
+                    log.session.activity = ""
                     cache[file] = log
                 }
                 seen.insert(file)

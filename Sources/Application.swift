@@ -75,6 +75,39 @@ final class Application: NSObject, NSApplicationDelegate {
         registerShortcut()
         watcher = Watcher { [weak self] snapshot in self?.receive(snapshot) }
         watcher?.start()
+        guard !diagnostics else { return }
+        model.configureHook = { [weak self] install in self?.configureHook(install) }
+        model.hookRegistered = CodexHook.registered
+        let folder = Bundle.main.bundleURL.deletingLastPathComponent().standardizedFileURL.path
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        if ["/Applications", home.appendingPathComponent("Applications").path].contains(folder),
+           FileManager.default.fileExists(atPath: CodexHook.file.deletingLastPathComponent().path),
+           !UserDefaults.standard.bool(forKey: "didInstallCodexStop") {
+            configureHook(true)
+        }
+    }
+
+    private func configureHook(_ install: Bool) {
+        guard !model.hookBusy else { return }
+        model.hookBusy = true
+        DispatchQueue.global(qos: .utility).async {
+            let task = Process()
+            task.executableURL = Bundle.main.url(forResource: "codex-hook", withExtension: "sh")
+            task.arguments = [install ? "install" : "remove"]
+            task.standardInput = FileHandle.nullDevice
+            task.standardOutput = FileHandle.nullDevice
+            task.standardError = FileHandle.nullDevice
+            let started = task.executableURL != nil && (try? task.run()) != nil
+            if started { task.waitUntilExit() }
+            let registered = CodexHook.registered
+            let success = started && task.terminationStatus == 0 && registered == install
+            DispatchQueue.main.async {
+                if success { UserDefaults.standard.set(true, forKey: "didInstallCodexStop") }
+                self.model.hookRegistered = registered
+                self.model.hookError = !success
+                self.model.hookBusy = false
+            }
+        }
     }
 
     func receive(_ snapshot: Snapshot) {
@@ -90,6 +123,11 @@ final class Application: NSObject, NSApplicationDelegate {
             }
             alertWork = clear
             DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: clear)
+        } else if let alert = model.alert, let turn = alert.completionID,
+                  let latest = snapshot.sessions.first(where: { $0.id == alert.id && $0.completionID == turn }),
+                  latest.phase == .done, latest.answer != alert.answer {
+            // The final text may be flushed to the transcript just after Stop.
+            model.alert = latest
         }
         if model.snapshot != snapshot { model.snapshot = snapshot }
         if !model.loaded { model.loaded = true }
