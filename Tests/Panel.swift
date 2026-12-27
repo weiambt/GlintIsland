@@ -1,0 +1,85 @@
+import SwiftUI
+
+@main
+struct PanelChecks {
+    @MainActor static func main() throws {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        let controller = Application()
+        let model = controller.model
+        let view = NSHostingView(rootView: IslandView(model: model))
+        view.sizingOptions = []
+        let window = controller.panel
+        window.contentView = view
+        window.backgroundColor = .clear
+        window.isOpaque = false
+        model.resize = { controller.layout() }
+        let now = Date()
+        let first = Session(agent: .codex, key: UUID().uuidString, updated: now,
+            phase: .working, cwd: "/demo/Atlas", title: "让地图支持离线搜索",
+            question: "给离线城市索引加一个拼音匹配测试。", answer: "索引已经更新，正在运行搜索测试。")
+        let second = Session(agent: .claude, key: UUID().uuidString, updated: now,
+            phase: .waiting, cwd: "/demo/Studio", title: "调整照片导出选项",
+            question: "加一个适合分享的导出预设。", answer: "要保留原始尺寸，还是把长边设为 2048 像素？")
+        let third = Session(agent: .codex, key: UUID().uuidString, updated: now,
+            phase: .done, cwd: "/demo/Atlas", title: "修复定位权限提示",
+            question: "首次打开时别重复弹窗。", answer: "合并了两处权限请求，冷启动回归通过。")
+        let fourth = Session(agent: .claude, key: UUID().uuidString, updated: now,
+            phase: .done, cwd: "/demo/Orbit", title: "补充安装说明",
+            question: "把首次启动流程写进 README。", answer: "补充了安装步骤和常见问题。")
+        model.snapshot = Snapshot(sessions: [first, second, third, fourth],
+                                  quotas: [Quota(minutes: 10080, used: 8, reset: now.addingTimeInterval(544200))])
+        precondition(model.indicator == .waiting && model.counts == "1 待答")
+        model.loaded = true
+        model.privacy = false
+        model.muted = false
+        controller.layout()
+        window.orderFrontRegardless()
+        func settle(_ seconds: Double = 0.4) {
+            RunLoop.main.run(until: Date().addingTimeInterval(seconds))
+        }
+        func capture(_ name: String) throws {
+            settle()
+            let screen = NSScreen.screens.first!
+            precondition(window.frame.maxY == screen.frame.maxY)
+            precondition(abs(window.frame.midX - screen.frame.midX) <= 1)
+            precondition(view.frame.size == window.frame.size)
+            view.layoutSubtreeIfNeeded()
+            let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            let png = bitmap.representation(using: .png, properties: [:])!
+            try png.write(to: URL(fileURLWithPath: ".build/" + name + ".png"))
+            print(name, "frame", view.frame.size, "bytes", png.count)
+        }
+        try capture("compact")
+        precondition(window.frame.height < 60)
+        controller.hover(true)
+        settle()
+        precondition(model.expanded && window.frame.width == 580)
+        try capture("sessions")
+        model.filter = .claude
+        precondition(model.visible.count == 2)
+        model.filter = nil
+        model.selected = second.id
+        precondition(model.detail?.answer == second.answer)
+        try capture("detail")
+        model.privacy = true
+        try capture("private")
+        model.selected = nil
+        try capture("hidden")
+        model.privacy = false
+        model.settings = true
+        try capture("settings")
+        controller.hover(false)
+        settle(0.9)
+        precondition(!model.expanded && !model.settings)
+        controller.toggle()
+        controller.hover(false)
+        settle(0.6)
+        precondition(model.expanded && model.pinned)
+        controller.toggle()
+        precondition(!model.expanded && !model.pinned)
+        print("PASS hover, centering, filter, detail, pin, collapse")
+        window.orderOut(nil)
+    }
+}
