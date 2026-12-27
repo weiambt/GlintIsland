@@ -18,7 +18,7 @@ Disable other notch overlays if they occupy the same screen area.
 
 ## Use
 
-- Hover over the notch or press **Control + Option + G**. The shortcut or a menu bar click pins the panel open. Click the pin to restore automatic collapse.
+- Hover over the notch to see a slight lift, then pause for about 210 ms to reveal the panel. Move away for 340 ms to collapse it, or press **Control + Option + G**. The shortcut or a menu bar click pins the panel open. Click the pin to restore automatic collapse.
 - A green sprite means working, orange means waiting, blue means completed and red means a failure. A running or waiting session becomes quiet after 15 minutes without updates.
 - Click a row to inspect the latest exchange. Copy the reply or a resume command. Run the command yourself in the original project directory. The arrow attempts to open a Codex desktop thread. Handle prompts and approvals in the original agent.
 - Right-click the menu bar icon for privacy mode, sound, launch at login and quit. Hide project and message text before sharing your screen.

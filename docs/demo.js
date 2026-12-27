@@ -2,10 +2,33 @@ const toggle = document.querySelector('#toggle');
 const island = document.querySelector('#island');
 const rows = document.querySelector('#rows');
 const tasks = document.querySelectorAll('.task');
+let timer;
+let automatic = false;
+function openIsland(open) {
+  clearTimeout(timer);
+  island.classList.remove('peek');
+  island.classList.toggle('compact', !open);
+  rows.hidden = !open;
+  toggle.setAttribute('aria-expanded', String(open));
+}
 toggle.addEventListener('click', () => {
-  rows.hidden = !rows.hidden;
-  island.classList.toggle('compact', rows.hidden);
-  toggle.setAttribute('aria-expanded', String(!rows.hidden));
+  automatic = false;
+  openIsland(rows.hidden);
+});
+island.addEventListener('pointerenter', event => {
+  if (event.pointerType !== 'mouse') return;
+  clearTimeout(timer);
+  if (!rows.hidden) return;
+  island.classList.add('peek');
+  timer = setTimeout(() => {
+    automatic = true;
+    openIsland(true);
+  }, 210);
+});
+island.addEventListener('pointerleave', () => {
+  clearTimeout(timer);
+  island.classList.remove('peek');
+  if (automatic) timer = setTimeout(() => openIsland(false), 340);
 });
 for (const selected of tasks) {
   selected.addEventListener('click', () => {
