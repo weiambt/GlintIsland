@@ -4,7 +4,7 @@ A free, MIT-licensed macOS menu bar app for following Codex and Claude Code sess
 
 [Interactive demo](https://weiambt.github.io/GlintIsland/) · [Download for Mac](https://github.com/weiambt/GlintIsland/releases/latest/download/GlintIsland.dmg) · [简体中文](README.md)
 
-<img src="docs/preview.png" alt="Four synthetic sessions in the native Chinese UI" width="580">
+<img src="docs/preview.png" alt="Three visible rows in a scrollable list of synthetic sessions" width="580">
 
 ## Install
 
@@ -18,7 +18,7 @@ Disable other notch overlays if they occupy the same screen area.
 
 ## Use
 
-- Hover over the notch to see a slight lift, then pause for about 210 ms to reveal the panel. Move away for 340 ms to collapse it, or press **Control + Option + G**. The shortcut or a menu bar click pins the panel open. Click the pin to restore automatic collapse.
+- Hover over the notch to see a slight lift, then pause for about 210 ms to reveal the panel. The list shows up to three sessions at once. Scroll to reach the others. Move away for 340 ms to collapse it, or press **Control + Option + G**. The shortcut or a menu bar click pins the panel open. Click the pin to restore automatic collapse.
 - A finished turn opens a five-second preview with the session title and up to two lines of text. Hover for details or click to pin. Privacy mode hides both the title and reply. If the panel is already open, its header updates without switching views.
 - A green sprite means working, orange means waiting, blue means completed and red means a failure. A running or waiting session becomes quiet after 15 minutes without updates.
 - Click a row to inspect the latest exchange. Copy the reply or a resume command. Run the command yourself in the original project directory. The arrow attempts to open a Codex desktop thread. Handle prompts and approvals in the original agent.
@@ -28,7 +28,7 @@ Disable other notch overlays if they occupy the same screen area.
 
 The app reads recent JSONL files under `~/.codex/sessions` and `~/.claude/projects` and titles from `~/.codex/session_index.jsonl`. It supports absolute `CODEX_HOME` and `CLAUDE_CONFIG_DIR` overrides in the process environment. There are no account requirements, license checks, hooks, API keys, telemetry or network queries. Text stays in memory unless you copy it to the system clipboard. Your usual agent service charges still apply.
 
-Session status is inferred from events written by each client. For Codex, the app watches `task_complete` and `turn_completed`, using `turn_id` when available to avoid duplicate alerts. It leaves existing `Stop` hooks untouched. Startup skips old alerts and simultaneous updates share a single preview. The app covers files modified in the past seven days. It shows Codex quota **used** when an unexpired rate-limit snapshot exists. It does not monitor browser chats, guess Claude subscription limits or accept permissions on your behalf. Long conversations may have incomplete previews. See [implementation limits](DEVELOPMENT.md).
+Session status is inferred from events written by each client. For Codex, the app watches `task_complete` and `turn_completed`, using `turn_id` when available to avoid duplicate alerts. It checks known log sizes for appends even when Codex keeps a file open. No Codex restart is required. It leaves existing `Stop` hooks untouched. Startup skips old alerts and simultaneous updates share a single preview. The app covers files modified in the past seven days. It shows Codex quota **used** when an unexpired rate-limit snapshot exists. It does not monitor browser chats, guess Claude subscription limits or accept permissions on your behalf. Long conversations may have incomplete previews. See [implementation limits](DEVELOPMENT.md).
 
 ## Build and test
 
