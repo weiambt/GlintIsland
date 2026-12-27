@@ -30,8 +30,17 @@ final class Watcher {
             watching = FSEventStreamStart(stream)
         }
         let timer = DispatchSource.makeTimerSource(queue: queue)
-        timer.schedule(deadline: .now(), repeating: .seconds(watching ? 25 : 2), leeway: .milliseconds(200))
-        timer.setEventHandler { [weak self] in self?.schedule() }
+        let sweepInterval = DispatchTimeInterval.seconds(watching ? 25 : 2)
+        var nextSweep = DispatchTime.now()
+        timer.schedule(deadline: .now(), repeating: .milliseconds(750), leeway: .milliseconds(80))
+        timer.setEventHandler { [weak self] in
+            guard let self, !self.pending else { return }
+            let now = DispatchTime.now()
+            if now >= nextSweep || self.monitor.hasPendingWrites() {
+                nextSweep = now + sweepInterval
+                self.schedule()
+            }
+        }
         timer.resume()
         self.timer = timer
     }

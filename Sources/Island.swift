@@ -39,8 +39,9 @@ final class Island: ObservableObject {
     var resize: () -> Void = {}
     var openHeight: CGFloat {
         guard !settings && detail == nil else { return panelHeight }
-        let row: CGFloat = privacy ? 45 : 75
-        return min(panelHeight, max(194, 110 + CGFloat(min(visible.count, 6)) * row))
+        let rows = CGFloat(min(visible.count, 3))
+        let stride = SessionRow.height(hidden: privacy) + 4
+        return min(panelHeight, max(194, 108 + rows * stride))
     }
     var completion: Session? {
         guard !expanded, alert?.phase == .done else { return nil }
@@ -80,7 +81,13 @@ final class Island: ObservableObject {
         pinned = pin && value
         if value, let completion { selected = completion.id }
         expanded = value
-        if !value { settings = false; selected = nil; alert = nil }
+        if !value {
+            // A completion that arrived while browsing another page still has
+            // the rest of its five seconds to appear after collapse.
+            if !settings && selected == alert?.id { alert = nil }
+            settings = false
+            selected = nil
+        }
         resize()
     }
 
@@ -362,6 +369,8 @@ private struct LoginToggle: View {
 }
 
 private struct SessionRow: View {
+    static func height(hidden: Bool) -> CGFloat { hidden ? 41 : 71 }
+
     let item: Session
     let hidden: Bool
     @State private var over = false
@@ -385,7 +394,7 @@ private struct SessionRow: View {
             }.lineLimit(1)
             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
         }
-        .padding(.horizontal, 12).padding(.vertical, 7)
+        .padding(.horizontal, 12).frame(height: Self.height(hidden: hidden))
         .background(.white.opacity(over ? 0.13 : 0.055), in: RoundedRectangle(cornerRadius: 14))
         .contentShape(Rectangle()).onHover { over = $0 }
     }

@@ -66,7 +66,7 @@ struct PanelChecks {
         precondition(model.peeking && !model.expanded)
         print("peek", model.size)
         settle(0.4)
-        precondition(model.expanded && model.size.width == 580 && model.size.height <= 412 && !model.peeking)
+        precondition(model.expanded && model.size.width == 580 && model.size.height <= 335 && !model.peeking)
         controller.hover(false)
         settle(0.12)
         controller.hover(true)
@@ -74,6 +74,26 @@ struct PanelChecks {
         precondition(model.expanded)
         print("PASS reentry cancels close")
         try capture("sessions")
+        let threeRows = model.openHeight
+        precondition(model.visible.count == 4 && model.visible.last?.id == fourth.id)
+        func scrollView(in parent: NSView) -> NSScrollView? {
+            if let scroll = parent as? NSScrollView { return scroll }
+            return parent.subviews.compactMap { scrollView(in: $0) }.first
+        }
+        let scroll = scrollView(in: view)!
+        let lastRow = scroll.documentView!.bounds.height - scroll.contentView.bounds.height
+        precondition(lastRow > 60)
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: lastRow))
+        try capture("scrolled")
+        precondition(scroll.contentView.bounds.minY > 60)
+        scroll.contentView.scroll(to: .zero)
+        model.snapshot.sessions.removeLast()
+        precondition(model.openHeight == threeRows)
+        model.snapshot.sessions.append(fourth)
+        model.snapshot.sessions[0].question = ""
+        try capture("short")
+        model.snapshot.sessions[0] = first
+        print("PASS three visible rows with fourth accessible")
         model.filter = .claude
         precondition(model.visible.count == 2 && model.openHeight < model.panelHeight)
         try capture("two")
@@ -84,6 +104,7 @@ struct PanelChecks {
         model.privacy = true
         try capture("private")
         model.selected = nil
+        precondition(model.openHeight < 250)
         try capture("hidden")
         model.privacy = false
         model.settings = true
@@ -133,6 +154,10 @@ struct PanelChecks {
         controller.receive(Snapshot(sessions: [finished]))
         precondition(model.settings && model.expanded && model.completion == nil && soundRequests == 1)
         model.show(false)
+        precondition(model.completion?.completionID == "run-3")
+        model.show(true)
+        model.show(false)
+        precondition(model.alert == nil)
         model.muted = false
         print("PASS muted, open finished session, do not interrupt settings")
         window.orderOut(nil)

@@ -118,6 +118,15 @@ final class Monitor {
     private var indexDate: Date?
     private let fm = FileManager.default
 
+    // FSEvents may wait for close(), while Codex keeps a writer open across
+    // turns. Compare lengths without opening files or enumerating directories.
+    func hasPendingWrites() -> Bool {
+        cache.contains { file, log in
+            var info = stat()
+            return lstat(file.path, &info) == 0 && info.st_size != log.offset
+        }
+    }
+
     init(home: URL = FileManager.default.homeDirectoryForCurrentUser,
          environment: [String: String] = ProcessInfo.processInfo.environment) {
         func root(_ key: String, _ fallback: String) -> URL {
