@@ -5,6 +5,12 @@ struct PanelChecks {
     @MainActor static func main() throws {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
+        let working = NSColor(Phase.working.tint).usingColorSpace(.sRGB)!
+        let doneColor = NSColor(Phase.done.tint).usingColorSpace(.sRGB)!
+        precondition(working.redComponent > 0.9 && working.greenComponent > 0.8 && working.blueComponent < 0.5)
+        precondition(doneColor.greenComponent > 0.8 && doneColor.redComponent < 0.5 && doneColor.blueComponent < 0.65)
+        precondition(Phase.waiting.tint == .orange && Phase.failed.tint == .red)
+        print("PASS yellow working, green completed, orange waiting, red error")
         let controller = Application()
         let model = controller.model
         let view = NSHostingView(rootView: IslandView(model: model))

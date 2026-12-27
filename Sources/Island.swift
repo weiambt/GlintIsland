@@ -4,11 +4,11 @@ import ServiceManagement
 extension Phase {
     var tint: Color {
         switch self {
-        case .working: return Color(red: 0.31, green: 0.96, blue: 0.67)
+        case .working: return Color(red: 1, green: 0.87, blue: 0.33)
         case .waiting: return .orange
         case .failed: return .red
         case .stopped, .quiet: return .gray
-        case .done: return .cyan
+        case .done: return Color(red: 0.31, green: 0.92, blue: 0.52)
         }
     }
 }
@@ -307,7 +307,7 @@ struct IslandView: View {
                             }
                         }
                         Text(item.answer.isEmpty ? "暂无文字回复" : item.answer)
-                        if !item.activity.isEmpty { Text(item.activity).foregroundStyle(.orange) }
+                        if !item.activity.isEmpty { Text(item.activity).foregroundStyle(item.phase.tint) }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled).lineSpacing(4).padding(16)
                 }.background(.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 14))
