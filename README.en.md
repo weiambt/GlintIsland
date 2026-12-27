@@ -20,7 +20,7 @@ Disable other notch overlays if they occupy the same screen area.
 
 - Hover over the notch to see a slight lift, then pause for about 210 ms to reveal the panel. The list shows up to three sessions at once. Scroll to reach the others. Move away for 340 ms to collapse it, or press **Control + Option + G**. The shortcut or a menu bar click pins the panel open. Click the pin to restore automatic collapse.
 - A finished turn opens a five-second preview with the session title and up to two lines of text. Hover for details or click to pin. Privacy mode hides both the title and reply. If the panel is already open, its header updates without switching views.
-- A green sprite means working, orange means waiting, blue means completed and red means a failure. A running or waiting session becomes quiet after 15 minutes without updates.
+- A yellow sprite means working, green means completed, orange means waiting and red means a failure. A running or waiting session becomes quiet after 15 minutes without updates.
 - Click a row to inspect the latest exchange. Copy the reply or a resume command. Run the command yourself in the original project directory. The arrow attempts to open a Codex desktop thread. Handle prompts and approvals in the original agent.
 - Right-click the menu bar icon for privacy mode, sound, launch at login and quit. Hide project and message text before sharing your screen.
 
