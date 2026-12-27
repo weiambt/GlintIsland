@@ -1,0 +1,31 @@
+scripts/test-live.sh
+  s_0de746a27659c9::t_84e8228519b270 11,31-45,49-51,57,59
+scripts/test-hook.py
+  s_0de746a27659c9::t_cb047a149c424a 1-68
+.github/workflows/mac.yml
+  s_0de746a27659c9::t_7121c3d5d4395d 29-30
+Sources/Application.swift
+  s_0de746a27659c9::t_96e69cbd4b768f 78-110,126-130
+Tests/Panel.swift
+  s_0de746a27659c9::t_ad97b9e95f8c8f 84,106,116,139-140,143,145-147,151,162-169,171-173
+Sources/Island.swift
+  s_0de746a27659c9::t_78b5804bfa68fe 26-29,36-39,48,58,86-89,165,184,196-198,205-224,247,346-357
+Sources/CodexHook.swift
+  s_0de746a27659c9::t_fefc96d3eb82b8 54-56,59-63,65,69-72,74-77,79-81,84,90,93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "2d47b18ec85b9dec619669c2cfb596deaf5d9987",
+  "prompts": {},
+  "sessions": {
+    "s_0de746a27659c9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b83f-13df-7e81-8820-0ca90d78815b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiambt <62378914+weiambt@users.noreply.github.com>"
+    }
+  }
+}
