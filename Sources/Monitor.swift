@@ -1,0 +1,160 @@
+import Foundation
+
+struct Snapshot: Equatable {
+    var sessions: [Session] = []
+    var quotas: [Quota] = []
+    var unavailable: [Agent] = []
+
+    func alerts(since old: Snapshot) -> [Session] {
+        let previous = Dictionary(uniqueKeysWithValues: old.sessions.map { ($0.id, $0.phase) })
+        return sessions.filter {
+            guard let before = previous[$0.id], before != $0.phase else { return false }
+            return $0.phase == .waiting || (before.live && [.done, .failed, .stopped].contains($0.phase))
+        }
+    }
+}
+
+private func decode(_ data: Data) -> Object? {
+    try? JSONSerialization.jsonObject(with: data) as? Object
+}
+
+// Each cache entry owns the last parsed byte offset, never a persistent file descriptor.
+private struct Transcript {
+    var session: Session
+    var inode: UInt64
+    var offset: UInt64 = 0
+    var pending = Data()
+    var dropping = false
+    private static let limit = 2 * 1024 * 1024
+
+    mutating func read(_ url: URL, size: UInt64) throws {
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        if size - offset > Self.limit {
+            // Preserve the original session ID and directory even in a long rollout.
+            if offset == 0, session.agent == .codex,
+               let head = try file.read(upToCount: 256 * 1024),
+               let end = head.firstIndex(of: 10), let meta = decode(head[..<end]) {
+                session.ingest(meta)
+            }
+            offset = size - UInt64(Self.limit)
+            pending.removeAll()
+            dropping = true
+        }
+        try file.seek(toOffset: offset)
+        while offset < size {
+            let count = min(Int(size - offset), 256 * 1024)
+            guard let chunk = try file.read(upToCount: count), !chunk.isEmpty else { break }
+            offset += UInt64(chunk.count)
+            var begin = chunk.startIndex
+            while let end = chunk[begin...].firstIndex(of: 10) {
+                if !dropping {
+                    pending.append(chunk[begin..<end])
+                    if pending.count <= Self.limit, let row = decode(pending) { session.ingest(row) }
+                    pending.removeAll(keepingCapacity: true)
+                }
+                dropping = false
+                begin = end + 1
+            }
+            if !dropping {
+                pending.append(chunk[begin...])
+                if pending.count > Self.limit { pending.removeAll(); dropping = true }
+            }
+        }
+        if pending.isEmpty { pending = Data() }
+    }
+}
+
+/// Confined to the monitor queue. No transcript, prompt or response is written to disk.
+final class Monitor {
+    let codex: URL
+    let claude: URL
+    private var cache = [URL: Transcript]()
+    private var titles = [String: String]()
+    private var indexDate: Date?
+    private let fm = FileManager.default
+
+    init(home: URL = FileManager.default.homeDirectoryForCurrentUser,
+         environment: [String: String] = ProcessInfo.processInfo.environment) {
+        func root(_ key: String, _ fallback: String) -> URL {
+            if let path = environment[key], path.hasPrefix("/") { return URL(fileURLWithPath: path) }
+            return home.appendingPathComponent(fallback)
+        }
+        codex = root("CODEX_HOME", ".codex")
+        claude = root("CLAUDE_CONFIG_DIR", ".claude")
+    }
+
+    private func loadTitles() {
+        let file = codex.appendingPathComponent("session_index.jsonl")
+        let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        guard indexDate != date else { return }
+        indexDate = date
+        titles.removeAll()
+        guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return }
+        for line in data.split(separator: 10) {
+            if let record = decode(line), let id = record["id"] as? String,
+               let title = record["thread_name"] as? String { titles[id] = String(title.prefix(160)) }
+        }
+    }
+
+    func scan(at now: Date = Date()) -> Snapshot {
+        loadTitles()
+        var result = Snapshot()
+        var byID = [String: Session]()
+        var seen = Set<URL>()
+        var stamp = ""
+        let roots: [(Agent, URL)] = [(.codex, codex.appendingPathComponent("sessions")),
+                                     (.claude, claude.appendingPathComponent("projects"))]
+        for (agent, root) in roots {
+            let keys: Set<URLResourceKey> = [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey,
+                                              .contentModificationDateKey, .fileSizeKey]
+            guard fm.isReadableFile(atPath: root.path),
+                  let files = fm.enumerator(at: root, includingPropertiesForKeys: Array(keys),
+                                            options: [.skipsHiddenFiles]) else {
+                result.unavailable.append(agent)
+                continue
+            }
+            while let file = files.nextObject() as? URL {
+                guard let info = try? file.resourceValues(forKeys: keys), info.isSymbolicLink != true else { continue }
+                if info.isDirectory == true {
+                    if agent == .claude && files.level >= 2 { files.skipDescendants() }
+                    continue
+                }
+                guard file.pathExtension == "jsonl", info.isRegularFile == true,
+                      let date = info.contentModificationDate, now.timeIntervalSince(date) < 7 * 86400,
+                      let length = info.fileSize, length > 0,
+                      let attr = try? fm.attributesOfItem(atPath: file.path),
+                      let inode = attr[.systemFileNumber] as? UInt64 else { continue }
+                let size = UInt64(length)
+                let key = String(file.deletingPathExtension().lastPathComponent.suffix(36))
+                var log = cache[file] ?? Transcript(session: Session(agent: agent, key: key, updated: date), inode: inode)
+                if log.inode != inode || size < log.offset || (size == log.offset && log.session.updated != date) {
+                    log = Transcript(session: Session(agent: agent, key: key, updated: date), inode: inode)
+                }
+                if size != log.offset {
+                    do { try log.read(file, size: size) } catch { continue }
+                    log.session.updated = date
+                    cache[file] = log
+                }
+                seen.insert(file)
+                var s = log.session
+                if !s.quotas.isEmpty && s.quotaStamp >= stamp {
+                    stamp = s.quotaStamp
+                    result.quotas = s.quotas.filter { $0.reset > now }
+                }
+                guard !(s.question.isEmpty && s.answer.isEmpty && s.phase == .quiet) else { continue }
+                if s.phase.live && now.timeIntervalSince(date) > 900 { s.phase = .quiet; s.activity = "" }
+                if agent == .codex { s.title = titles[s.key] ?? "" }
+                if s.label.isEmpty { s.title = agent.rawValue + " · " + String(s.key.prefix(8)) }
+                if let other = byID[s.id], other.updated > date { continue }
+                byID[s.id] = s
+            }
+        }
+        cache = cache.filter { seen.contains($0.key) }
+        result.sessions = byID.values.sorted {
+            if $0.phase.live != $1.phase.live { return $0.phase.live }
+            return $0.updated == $1.updated ? $0.id < $1.id : $0.updated > $1.updated
+        }
+        return result
+    }
+}
