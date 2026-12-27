@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>微光岛 Glint Island · Codex 和 Claude Code 的 Mac 灵动岛</title>
+<meta name="description" content="免费开源的 macOS 灵动岛。在屏幕顶部查看 Codex 和 Claude Code 的进度、问答和等待状态，所有日志只在本机读取。">
+<meta property="og:image" content="https://weiambt.github.io/GlintIsland/preview.png">
+<meta name="theme-color" content="#080c0f">
+<link rel="icon" href="glint.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+<script defer src="landscape.js"></script>
+<script defer src="demo.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="glint.svg" width="32" height="32" alt="">微光岛 <b>Glint Island</b></a>
+  <nav><a href="#install">安装指南</a><a href="https://github.com/weiambt/GlintIsland" class="git"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .6C5.6.6.4 5.8.4 12.2c0 5.1 3.3 9.4 7.9 11 .6.1.8-.3.8-.6v-2.2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.4 1 .1-.7.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.2-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0C17.1 4.9 18 5.2 18 5.2c.7 1.6.3 2.8.2 3.1.7.9 1.2 1.9 1.2 3.2 0 4.4-2.8 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6 4.6-1.6 7.9-5.9 7.9-11C23.6 5.8 18.4.6 12 .6Z"/></svg>GitHub</a></nav>
+</header>
+<main>
+  <section class="hero">
+    <h1>AI 在忙什么？<em>抬头看。</em></h1>
+    <p>把 Codex 和 Claude Code 放进 Mac 灵动岛。<br class="mobile">谁在运行，谁在等你，一眼就知道。</p>
+    <a class="download" href="https://github.com/weiambt/GlintIsland/releases/latest/download/GlintIsland.dmg">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" stroke-linejoin="round"/></svg>免费下载 Mac 版
+    </a>
+    <div class="meta"><a href="https://github.com/weiambt/GlintIsland/releases/tag/v1.0.0">v1.0.0</a> · macOS 14+ · Apple 芯片和 Intel · MIT 开源</div>
+  </section>
+  <section class="laptop" aria-label="灵动岛交互示例">
+    <div class="screen">
+      <canvas id="land" width="640" height="260" aria-hidden="true"></canvas>
+      <div class="bar" aria-hidden="true">
+        <span><svg viewBox="0 0 24 24"><path fill="currentColor" d="M17 12c0-2 1.1-3.5 3-4.5C19 6 17.5 5 15.5 5c-1.8 0-2.6 1-3.8 1-1.4 0-2.6-1-4-1-3.6 0-6 3.5-5.5 7.6C2.7 17.3 6 22 8.1 22c1.3 0 2.2-.9 3.7-.9s2.4.9 3.8.9c2.2 0 4.1-3.4 5.2-6-2.3-.9-3.8-2.3-3.8-4ZM16.8 0c-3.4.3-5 2.5-5 5 2.7.3 5.1-2.3 5-5Z"/></svg> <b>访达</b> 文件　编辑　显示</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9q10-9 20 0M5 13q7-6 14 0M8 17q4-4 8 0M11 20h2"/></svg> 周一　09:41</span>
+      </div>
+      <div class="island" id="island">
+        <button id="toggle" aria-controls="rows" aria-expanded="true"><img src="glint.svg" alt="" width="22" height="22">微光岛<span id="count">1 进行中 · 1 待答</span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 10 5-5 5 5" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button>
+        <div id="rows">
+          <button class="task" aria-expanded="false"><img src="glint.svg" alt="" width="27" height="27"><span><b>Atlas · 离线搜索</b><small>正在运行城市索引测试</small><span class="reply" hidden>你　加一个拼音匹配测试。<br>已加入「上海」的全拼和首字母用例，正在验证结果。</span></span><span class="state">Codex<small>进行中</small></span></button>
+          <button class="task ask" aria-expanded="false"><img src="glint.svg" alt="" width="27" height="27"><span><b>Studio · 照片导出</b><small>要保留原始尺寸吗？</small><span class="reply" hidden>你　加一个适合分享的导出预设。<br>要保留原始尺寸，还是把长边设为 2048 像素？</span></span><span class="state">Claude<small>等你回答</small></span></button>
+          <div class="meter">Codex　7d　<strong>已用 8%</strong>　6d 7h 重置</div>
+        </div>
+      </div>
+      <div class="hint">互动演示　·　点击会话查看问答，点击岛顶收起</div>
+    </div>
+  </section>
+  <section class="features">
+    <article><span>01</span><h2>同时看多个项目</h2><p>近七天的会话按活跃度排列。展开查看最近一轮提问和回复，也能单独筛选 Codex 或 Claude Code。</p></article>
+    <article><span>02</span><h2>等你时提醒一声</h2><p>日志出现提问或完成事件，岛上就会提示。点开 Codex 对话，或复制 Claude Code 的恢复命令，在终端继续。</p></article>
+    <article><span>03</span><h2>对话留在本机</h2><p>只读本地日志，不需要登录微光岛。共享屏幕前打开隐私模式，隐藏项目名和对话内容。</p></article>
+  </section>
+  <section id="install">
+    <h2>安装微光岛</h2>
+    <div>
+      <p>从 <a href="https://github.com/weiambt/GlintIsland/releases/latest">GitHub Releases</a> 下载并核对 SHA-256。打开 DMG，把 GlintIsland 拖入「应用程序」，双击启动。</p>
+      <p>当前版本采用本地签名，未经 Apple 公证。若系统拦截，确认来源和校验值后，在「系统设置 → 隐私与安全性」中选择「仍要打开」，也可以<a href="https://github.com/weiambt/GlintIsland#build">从源码构建</a>。</p>
+      <p>把鼠标移到主屏幕顶部，或按 <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>G</kbd> 展开。已有其他灵动岛应用时，建议一次只运行一个。</p>
+      <details><summary>为什么有些会话或额度没有显示？</summary><p>微光岛使用 Codex 和 Claude Code 写入的本地会话日志。普通 Claude 网页聊天不在范围内。额度仅显示 Codex 日志中有效的窗口，数据随下一次写入更新。</p></details>
+      <details><summary>需要付费或配置权限吗？</summary><p>所有功能免费，设置中可选登录启动。无需辅助功能、API 密钥或额外 Hook。原有 AI 服务的使用费用由对应服务商决定，审批仍在原工具中完成。</p></details>
+    </div>
+  </section>
+</main>
+<footer><span>微光岛 · <a href="https://github.com/weiambt">weiambt</a></span><a href="https://github.com/weiambt/GlintIsland/issues">反馈问题 ↗</a></footer>
+</body>
+</html>
