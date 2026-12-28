@@ -1,0 +1,21 @@
+Sources/Island.swift
+  s_0de746a27659c9::t_cee4f85bc4c183 53,277-281,300-306,308,310-311,319,322-323
+Tests/Panel.swift
+  s_0de746a27659c9::t_05ca76c46708f1 85,113,119,125,130,157,164-166,170,181,187-191,195,200-218,235,249-250,253,255
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "6d12274011842c564d05b6d633060e0882e3d8b3",
+  "prompts": {},
+  "sessions": {
+    "s_0de746a27659c9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b83f-13df-7e81-8820-0ca90d78815b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiambt <62378914+weiambt@users.noreply.github.com>"
+    }
+  }
+}
