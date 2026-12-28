@@ -1,0 +1,23 @@
+docs/index.html
+  s_0de746a27659c9::t_89697eecb24a7d 56-57
+README.en.md
+  s_0de746a27659c9::t_b858e8121fbd87 13-25,40,45-66,73-76
+README.md
+  s_0de746a27659c9::t_9cbeaae6059ba9 9-10,19,29-41,61,72-94,127-135
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "df854ec7f85f41ace9503c60d69d727dcb37fb67",
+  "prompts": {},
+  "sessions": {
+    "s_0de746a27659c9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b83f-13df-7e81-8820-0ca90d78815b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "weiambt <62378914+weiambt@users.noreply.github.com>"
+    }
+  }
+}
