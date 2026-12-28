@@ -6,7 +6,8 @@
 <p align="center">
   <a href="https://weiambt.github.io/GlintIsland/">官网与交互演示</a> ·
   <a href="https://github.com/weiambt/GlintIsland/releases/latest/download/GlintIsland.dmg">下载 DMG</a> ·
-  <a href="https://github.com/weiambt/GlintIsland/releases/latest">更新记录和校验值</a> ·
+  <a href="https://github.com/weiambt/GlintIsland/releases/latest">更新记录</a> ·
+  <a href="#architecture">架构图</a> ·
   <a href="README.en.md">English</a>
 </p>
 <p align="center">
@@ -15,7 +16,7 @@
   <a href="LICENSE"><img alt="MIT 许可证" src="https://img.shields.io/badge/license-MIT-6bffc1"></a>
 </p>
 
-写代码时把长任务交给 Agent，移开鼠标继续工作。微光岛收起时显示活跃会话数，有待答时优先变橙，一轮回答结束时自动弹出 5 秒预览。预览与悬停列表等大，列表达到 3 条时均为 580 × 333 点。移入预览即可在相同尺寸下滚动查看这轮问答。若面板已打开，顶部会提示完成，保留当前页面。
+写代码时把长任务交给 Agent，移开鼠标继续工作。微光岛收起时显示活跃会话数，有待答时优先变橙。一轮回答结束时，面板自动展开 5 秒，大小与悬停列表一致，3 条及以上会话时为 580 × 333 点。若你正在浏览其他会话，顶部会提示完成，保留当前页面。
 
 <p align="center"><img width="580" src="docs/preview.png" alt="原生面板的合成示例，首屏显示 3 条会话和 Codex 已用额度，向下滚动查看更多"></p>
 
@@ -25,9 +26,19 @@
 
 支持 macOS 14 及以上，提供 Apple 芯片与 Intel 通用包。主显示器有无刘海均可使用。
 
-1. 在 [Releases](https://github.com/weiambt/GlintIsland/releases/latest) 下载 `GlintIsland.dmg` 和 `SHA256SUMS`。在同一目录运行 `shasum -a 256 -c SHA256SUMS`，确认输出 `GlintIsland.dmg: OK`。
-2. 双击磁盘映像，将应用拖入「应用程序」后打开。微光岛常驻菜单栏，不显示 Dock 图标。若另一款灵动岛应用也停在屏幕顶端，建议先退出其中一个。
-3. 本版使用本地临时签名，未经 Apple Developer ID 签名和公证。若 macOS 拦截，请先确认来源与校验值，再到「系统设置 → 隐私与安全性」选择「仍要打开」。也可以[从源码构建](#build)。
+1. 只需下载 [**GlintIsland.dmg**](https://github.com/weiambt/GlintIsland/releases/latest/download/GlintIsland.dmg)。
+2. 双击打开 DMG，将 GlintIsland 拖入「应用程序」。
+3. 从「应用程序」启动 GlintIsland。它常驻菜单栏，不显示 Dock 图标。若其他灵动岛应用占用同一区域，建议先退出其中一个。
+
+当前版本使用本地临时签名，未经 Apple Developer ID 签名和公证。若 macOS 拦截，仅在确认来源可信后，前往「系统设置 → 隐私与安全性」选择「仍要打开」。也可以[从源码构建](#build)。
+
+<details>
+<summary>Releases 里的其他文件有什么用？（可选）</summary>
+
+- `SHA256SUMS` 是安装包的校验清单。若要检查下载是否完整，从[同一版本](https://github.com/weiambt/GlintIsland/releases/latest)下载它，放到 DMG 旁，在该目录运行 `shasum -a 256 -c SHA256SUMS`。输出 `GlintIsland.dmg: OK` 表示文件与清单一致。校验无法替代开发者签名。
+- `Source code (zip)` 和 `Source code (tar.gz)` 是 GitHub 为同一版本自动生成的两种源码压缩包，适合阅读或自行编译。任选一种即可。
+
+</details>
 
 首次启动读取最近七天的本地会话。无需填入 API 密钥或授权辅助功能。点击右上角齿轮可以查看两个来源的读取状态、设置提醒声音和登录时启动。
 
@@ -47,7 +58,7 @@
 | 操作 | 效果 |
 | --- | --- |
 | 鼠标移入 / 移出主屏幕顶部 | 先轻微放大，停留约 0.21 秒弹出列表，首屏最多 3 条，滚动查看更多。离开约 0.34 秒自动收起 |
-| 悬停或点击完成卡片 | 打开对应会话详情，点击可固定。静音时仍显示卡片，隐私模式下仅显示来源和状态 |
+| 移入完成弹窗 | 保持展开，滚动阅读本轮问答。v1.2.0 先显示预览，`main` 分支直接显示详情。静音时仍会弹出，隐私模式下隐藏对话内容 |
 | `⌃ Control` + `⌥ Option` + `G` 或点击菜单栏图标 | 固定展开 / 收起 |
 | 点击图钉 | 切换固定状态 |
 | 右键菜单栏图标 | 打开设置 |
@@ -57,6 +68,29 @@
 | 共享屏幕前开启隐私模式 | 隐藏项目名、标题、提问、回复和工具名，保留来源与状态 |
 
 黄色表示进行中，绿色表示已完成，橙色表示等待回答，红色表示出错。进行中或等待状态超过 15 分钟没有日志更新时，标记为「暂无更新」。这并不说明进程已经退出。
+
+<a id="architecture"></a>
+## 架构与核心思路
+
+Glint Island 在本机读取会话日志。**日志提供问答内容，Codex Stop Hook 可以提前通知应用一轮回答已结束。** 两条路径都经过同一个会话缓存，最后由界面决定如何提醒。
+
+```mermaid
+flowchart TD
+    logs["Codex / Claude Code 日志变化"] --> watch["Watcher · 串行调度扫描"]
+    timer["定时检查文件变化"] --> watch
+    stop["Codex Stop Hook（可选）"] -->|会话 ID 和轮次 ID| watch
+    watch --> monitor["Monitor · 增量读取并缓存"]
+    monitor --> session["Session · 解析提问、回复和状态"]
+    session --> snapshot["Snapshot · 对比前后两次会话快照"]
+    snapshot --> app["Application · 选择提醒并控制窗口"]
+    app --> island["Island · 显示列表、问答详情或顶部提示"]
+```
+
+1. **发现更新。** [Watcher](Sources/Watcher.swift) 合并短时间内的文件变化，并定时检查文件大小，补上客户端持续写入但尚未关闭文件时的更新。[Monitor](Sources/Monitor.swift) 记录读取位置，[Session](Sources/Session.swift) 将两种客户端的日志解析为统一的会话状态。
+2. **同一轮只提醒一次。** 例如 [Stop 回调](Sources/CodexHook.swift) 先到，应用只接受与日志中活跃轮次匹配的 `session_id` 和 `turn_id`，记录完成并提醒。随后日志写入同一轮的最终回复时，界面只补齐正文。若日志先记录完成，迟到的回调会被忽略。未启用 Hook 时，日志也能独立触发提醒。
+3. **保留正在看的内容。** [Application](Sources/Application.swift) 首次扫描只建立基线。后续每批更新最多选一条提醒。当前 `main` 分支在收起时直接打开[问答详情](Sources/Island.swift)，鼠标移入可继续阅读，手动浏览时只更新顶部提示。
+
+**后续设计方向**是把两种客户端的解析器分开，按轮次统一处理完成事件，并用独立的界面状态机管理悬停、固定和自动收起。上图展示当前实现。
 
 ## 数据来源与边界
 
@@ -89,6 +123,15 @@ open dist/GlintIsland.app
 ```
 
 构建脚本编译 `arm64` 和 `x86_64`，用 `lipo` 合并并校验本地签名。运行 `./scripts/package.sh` 生成 `dist/GlintIsland.dmg` 和 `dist/SHA256SUMS`。
+
+## 自动化与官网
+
+[GitHub Actions](https://github.com/weiambt/GlintIsland/actions) 记录两类任务的执行结果和日志。
+
+- [macOS](.github/workflows/mac.yml) 在源码、测试、资源或脚本等变更推送到 `main` 时运行，也支持拉取请求和手动触发。它测试会话解析、编译双架构应用，并在临时目录验证 Hook 注册和移除。
+- `pages-build-deployment` 由 GitHub Pages 管理，从 `main` 分支的 [docs/](docs/) 发布[官网](https://weiambt.github.io/GlintIsland/)。入口是 [index.html](docs/index.html)，样式在 [site.css](docs/site.css)，交互演示在 [demo.js](docs/demo.js)。
+
+网站部署和应用发版相互独立。下载按钮始终指向 [Releases](https://github.com/weiambt/GlintIsland/releases/latest) 中的最新发行版，推送源码不会替换 DMG。
 
 ## 验证与贡献
 
