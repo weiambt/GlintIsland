@@ -109,7 +109,7 @@ struct PanelChecks {
         print("PASS three visible rows with fourth accessible")
         model.filter = .claude
         precondition(model.visible.count == 2 && model.openHeight < model.panelHeight)
-        let twoRows = model.size
+        precondition(model.size == CGSize(width: 580, height: 258))
         try capture("two")
         model.filter = nil
         model.selected = second.id
@@ -119,7 +119,7 @@ struct PanelChecks {
         try capture("private")
         model.selected = nil
         precondition(model.openHeight < 250)
-        let hiddenSize = model.size
+        precondition(model.size == CGSize(width: 580, height: 243))
         try capture("hidden")
         model.privacy = false
         model.settings = true
@@ -142,75 +142,91 @@ struct PanelChecks {
         var finished = first
         finished.phase = .done
         finished.completionID = "run-1"
-        finished.answer = "**离线搜索已支持拼音。**\n\n输入「hangzhou」或「hz」，都能找到杭州。\n\n补充了全拼、首字母和无匹配三组用例，已全部通过。"
-        let done = Snapshot(sessions: [finished, second, third, fourth])
+        finished.answer = "离线搜索已支持拼音。\n\n输入「hangzhou」或「hz」，都能找到杭州。\n\n补充了全拼、首字母和无匹配三组用例，已全部通过。"
+        let done = Snapshot(sessions: [finished, third, fourth])
         let outside = NSPoint(x: window.frame.minX - 30, y: window.frame.maxY - 60)
         let resting = NSPoint(x: window.frame.midX, y: window.frame.maxY - 100)
         controller.trackPointer(at: resting)
+        let detailSize = CGSize(width: 580, height: 412)
         controller.receive(done)
+        precondition(model.expanded && model.autoClosing && model.detail == finished)
+        precondition(model.alert == nil && model.size == detailSize && soundRequests == 1)
         for _ in 0..<5 {
             controller.trackPointer(at: resting)
             settle(0.1)
         }
-        precondition(model.completion?.id == first.id && model.compactStatus == "已完成")
-        precondition(!model.expanded && model.detail == nil && !window.ignoresMouseEvents)
-        print("PASS a preview covering the cursor remains a single clickable preview")
-        precondition(model.size == CGSize(width: 580, height: threeRows) && soundRequests == 1)
+        precondition(model.autoClosing && model.detail == finished && !window.ignoresMouseEvents)
         try capture("completed")
-        model.filter = .codex
-        precondition(model.size == twoRows)
-        model.filter = nil
         controller.receive(done)
         precondition(soundRequests == 1)
         model.privacy = true
-        precondition(model.size == hiddenSize)
+        precondition(model.detail == finished && model.size == detailSize)
         try capture("redacted")
         model.privacy = false
-        settle(4.5)
-        precondition(model.alert == nil && model.size == compact)
-        print("PASS Codex card expired after five seconds, one sound request")
+        settle(3)
+        precondition(!model.expanded && !model.autoClosing && model.selected == nil && model.size == compact)
+        print("PASS direct detail, stationary cursor, one sound, privacy, five-second expiry")
+        model.show(true)
+        settle(0.5)
+        model.selected = finished.id
+        settle(0.5)
+        try capture("manual")
+        precondition(!model.autoClosing && model.detail == finished && model.size == detailSize)
+        model.show(false)
+
         model.muted = true
+        controller.trackPointer(at: outside)
         controller.receive(Snapshot(sessions: [first]))
         finished.completionID = "run-2"
+        finished.answer = ""
         controller.receive(Snapshot(sessions: [finished]))
-        precondition(soundRequests == 1 && model.completion?.id == first.id)
-        let oneRow = model.size
-        precondition(oneRow == CGSize(width: 580, height: 194))
+        precondition(soundRequests == 1 && model.detail == finished && model.size == detailSize)
         finished.answer = "补齐最终结果"
         controller.receive(Snapshot(sessions: [finished]))
-        precondition(model.completion?.answer == finished.answer)
-        controller.trackPointer(at: outside)
+        precondition(model.detail?.answer == finished.answer && model.autoClosing)
         controller.trackPointer(at: resting)
-        settle(0.6)
-        precondition(model.size == oneRow)
-        precondition(model.selected == first.id && model.completion == nil)
-        settle(4.6)
-        precondition(model.alert == nil && model.size == oneRow)
-        print("PASS completion matches hover for one, two, three rows and privacy, stable after timeout")
+        settle(5.3)
+        precondition(!model.autoClosing && model.detail == finished && model.size == detailSize)
+        print("PASS delayed transcript updates in place, deliberate hover keeps detail open")
         model.settings = true
         finished.completionID = "run-3"
         controller.receive(Snapshot(sessions: [finished]))
-        precondition(model.settings && model.expanded && model.completion == nil && soundRequests == 1)
+        precondition(model.settings && model.expanded && model.alert == finished && soundRequests == 1)
         model.show(false)
-        precondition(model.completion?.completionID == "run-3")
-        model.show(true)
-        model.selected = nil
-        model.show(false)
-        precondition(model.alert == nil)
-        print("PASS returning from preview detail to list and closing does not replay")
+        precondition(!model.expanded && model.alert == nil && model.selected == nil)
+
         controller.trackPointer(at: outside)
         controller.trackPointer(at: NSPoint(x: window.frame.midX, y: window.frame.maxY - 10))
         precondition(model.peeking)
         finished.completionID = "run-4"
         controller.receive(Snapshot(sessions: [finished]))
         settle(0.5)
-        precondition(!model.expanded && model.completion?.completionID == "run-4")
-        model.show(true, pin: true)
-        precondition(model.pinned && model.detail?.id == first.id)
+        precondition(model.autoClosing && model.detail == finished && !model.peeking)
+        model.pinned = true
+        controller.hover(false)
+        controller.receive(Snapshot(sessions: [finished, second]))
+        var claudeDone = second
+        claudeDone.phase = .done
+        controller.receive(Snapshot(sessions: [finished, claudeDone]))
+        precondition(model.alert == claudeDone && model.detail == finished)
+        settle(5.3)
+        precondition(model.pinned && model.expanded && model.detail == finished && model.alert == nil)
         model.show(false)
-        print("PASS pending compact hover cannot replace a new preview, manual opening works")
+        print("PASS pending hover cannot interrupt detail, pin and settings retain their page")
+
+        controller.receive(Snapshot(sessions: [second, finished]))
+        controller.receive(Snapshot(sessions: [claudeDone, finished]))
+        precondition(model.detail == claudeDone && model.autoClosing && model.size == detailSize)
+        finished.completionID = "run-5"
+        controller.receive(Snapshot(sessions: [claudeDone, finished]))
+        precondition(model.detail == finished && model.autoClosing)
+        model.selected = nil
+        precondition(!model.autoClosing && model.expanded && model.detail == nil)
+        model.show(false)
+        controller.receive(Snapshot(sessions: [claudeDone, finished]))
+        precondition(!model.expanded && model.size == compact && soundRequests == 1)
+        print("PASS Claude direct detail, rapid next completion, back and close do not replay")
         model.muted = false
-        print("PASS muted, open finished session, do not interrupt settings")
         // Simulate a cursor relocation with no mouseMoved notification.
         var pointer = outside
         // An earlier alert expiry sampled the real cursor. Start the synthetic move outside.

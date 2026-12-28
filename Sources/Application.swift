@@ -113,29 +113,28 @@ final class Application: NSObject, NSApplicationDelegate {
 
     func receive(_ snapshot: Snapshot) {
         let events = model.loaded ? snapshot.alerts(since: model.snapshot) : []
+        if model.snapshot != snapshot { model.snapshot = snapshot }
         if let event = events.first(where: { $0.phase == .done }) ?? events.first {
-            if event.phase == .done && !model.expanded {
-                // A pending hover belongs to the old compact island.
+            if event.phase == .done && (!model.expanded || model.autoClosing) {
                 hoverWork?.cancel()
-                model.peeking = false
+                model.showCompletion(event)
+            } else {
+                model.alert = event
             }
-            model.alert = event
             if diagnostics { print("alert", event.agent.rawValue, event.phase.rawValue) }
             if !model.muted && !diagnostics { playSound() }
             alertWork?.cancel()
             let clear = DispatchWorkItem { [weak self] in
-                self?.model.alert = nil
-                self?.trackPointer()
+                guard let self else { return }
+                self.model.alert = nil
+                if self.model.autoClosing { self.model.show(false) }
+                self.trackPointer()
             }
             alertWork = clear
             DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: clear)
-        } else if let alert = model.alert, let turn = alert.completionID,
-                  let latest = snapshot.sessions.first(where: { $0.id == alert.id && $0.completionID == turn }),
-                  latest.phase == .done, latest.answer != alert.answer {
-            // The final text may be flushed to the transcript just after Stop.
-            model.alert = latest
+        } else if model.autoClosing && model.detail?.phase != .done {
+            model.show(false)
         }
-        if model.snapshot != snapshot { model.snapshot = snapshot }
         if !model.loaded { model.loaded = true }
         status?.button?.toolTip = Island.displayName + " · " + model.counts + " · 右键设置"
         if diagnostics {
@@ -183,9 +182,9 @@ final class Application: NSObject, NSApplicationDelegate {
         if panel.ignoresMouseEvents == hit { panel.ignoresMouseEvents = !hit }
         // A few points of hysteresis prevent accidental closure along rounded edges.
         let over = hit || (inside && bounds.insetBy(dx: -5, dy: -5).contains(point))
-        // A preview can grow around the cursor. Only an actual entry opens details.
-        if over && !inside && model.completion != nil && bounds.contains(previousPointer ?? point) {
-            suppressHover = true
+        // A stationary cursor covered by the new panel shouldn't keep it open.
+        if hit && model.autoClosing, let previousPointer, previousPointer != point {
+            model.autoClosing = false
         }
         if over != inside { hover(over) }
     }

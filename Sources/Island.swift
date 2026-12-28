@@ -22,12 +22,16 @@ final class Island: ObservableObject {
     @Published var compactWidth: CGFloat = 268
     @Published var panelWidth: CGFloat = 580
     @Published var panelHeight: CGFloat = 412
-    @Published var pinned = false
-    @Published var settings = false
-    @Published var selected: String? {
-        didSet { if selected == nil { fromPreview = false } }
+    @Published var pinned = false {
+        didSet { if pinned { autoClosing = false } }
     }
-    private var fromPreview = false
+    @Published var settings = false {
+        didSet { if settings { autoClosing = false } }
+    }
+    @Published var selected: String? {
+        didSet { autoClosing = false }
+    }
+    var autoClosing = false
     @Published var filter: Agent?
     @Published var message = ""
     @Published var alert: Session?
@@ -46,17 +50,13 @@ final class Island: ObservableObject {
     }
     var resize: () -> Void = {}
     var openHeight: CGFloat {
-        guard !settings && (fromPreview || detail == nil) else { return panelHeight }
+        guard !settings && detail == nil else { return panelHeight }
         let rows = CGFloat(min(visible.count, 3))
         let stride = SessionRow.height(hidden: privacy) + 4
         return min(panelHeight, max(194, 108 + rows * stride))
     }
-    var completion: Session? {
-        guard !expanded, alert?.phase == .done else { return nil }
-        return alert
-    }
     var size: CGSize {
-        if expanded || completion != nil { return CGSize(width: panelWidth, height: openHeight) }
+        if expanded { return CGSize(width: panelWidth, height: openHeight) }
         return CGSize(width: compactWidth + (peeking ? 8 : 0) + (alert == nil ? 0 : 142),
                       height: top + (peeking ? 2 : 0))
     }
@@ -81,20 +81,20 @@ final class Island: ObservableObject {
     var visible: [Session] { snapshot.sessions.filter { filter == nil || $0.agent == filter } }
     var detail: Session? { snapshot.sessions.first { $0.id == selected } }
 
+    func showCompletion(_ item: Session) {
+        selected = item.id
+        alert = nil
+        show(true)
+        autoClosing = true
+    }
+
     func show(_ value: Bool, pin: Bool = false) {
+        autoClosing = false
         peeking = false
         pinned = pin && value
-        if value, let completion {
-            fromPreview = true
-            selected = completion.id
-            // Consume this preview even if the user returns to the list before closing.
-            alert = nil
-        }
         expanded = value
         if !value {
-            // A completion that arrived while browsing another page still has
-            // the rest of its five seconds to appear after collapse.
-            if !settings && selected == alert?.id { alert = nil }
+            if alert?.phase == .done { alert = nil }
             settings = false
             selected = nil
         }
@@ -165,7 +165,7 @@ struct IslandView: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     var body: some View {
         let size = model.size
-        let wide = model.expanded || model.completion != nil
+        let wide = model.expanded
         let spring = Animation.interpolatingSpring(mass: 1, stiffness: 206, damping: 22)
         ZStack(alignment: .top) {
             if model.expanded {
@@ -182,14 +182,11 @@ struct IslandView: View {
                 .frame(width: model.panelWidth, height: model.openHeight)
                 .transition(.opacity.combined(with: .scale(scale: 0.93, anchor: .top)))
             } else {
-                VStack(spacing: 0) {
-                    header
-                    if let item = model.completion { preview(item) }
-                }
-                .frame(width: size.width, height: size.height, alignment: .top)
-                .contentShape(Rectangle())
-                .onTapGesture { model.show(true, pin: true) }
-                .transition(.opacity)
+                header
+                    .frame(width: size.width, height: size.height, alignment: .top)
+                    .contentShape(Rectangle())
+                    .onTapGesture { model.show(true, pin: true) }
+                    .transition(.opacity)
             }
         }
         .font(.system(size: 13))
@@ -203,26 +200,6 @@ struct IslandView: View {
         .animation(reduce ? nil : spring, value: model.expanded)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .preferredColorScheme(.dark)
-    }
-
-    @ViewBuilder private func preview(_ item: Session) -> some View {
-        if model.privacy {
-            Label("隐私模式已隐藏会话内容", systemImage: "lock.fill")
-                .foregroundStyle(.secondary).frame(maxHeight: .infinity)
-        } else {
-            let answer = item.answer.isEmpty ? "本轮任务已完成" : String(item.answer.prefix(1800))
-            let formatted = try? AttributedString(markdown: answer,
-                options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
-            VStack(alignment: .leading, spacing: 10) {
-                Text(item.label).font(.headline).lineLimit(1)
-                Text(formatted ?? AttributedString(answer))
-                    .foregroundStyle(.white.opacity(0.84)).lineSpacing(4)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(14).background(.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 14))
-                    .allowsHitTesting(false)
-                Label("悬停查看详情", systemImage: "cursorarrow").font(.caption).foregroundStyle(.secondary)
-            }.padding(.horizontal, 18).padding(.top, 5).padding(.bottom, 14)
-        }
     }
 
     private var header: some View {
@@ -247,7 +224,7 @@ struct IslandView: View {
                     .lineLimit(1)
                     .padding(.trailing, 3)
             }
-        }.padding(.horizontal, model.expanded || model.completion != nil ? 18 : 13)
+        }.padding(.horizontal, model.expanded ? 18 : 13)
             .frame(height: model.expanded ? max(model.top, 38) : min(model.top + 5, model.size.height))
             .accessibilityLabel(model.alert.map { $0.agent.rawValue + " " + $0.phase.rawValue } ?? Island.displayName + "，" + model.counts)
     }
