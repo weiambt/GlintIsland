@@ -37,7 +37,7 @@ Right-click the menu bar icon to register (注册) or remove (移除) this handl
 ## Use
 
 - Hover over the notch to see a slight lift, then pause for about 210 ms to reveal the panel. Hover also works during a drag or when a pointer movement event is missed. The list shows up to three sessions at once. Scroll to reach the others. Move away for 340 ms to collapse it, or press **Control + Option + G**. The shortcut or a menu bar click pins the panel open. Click the pin to restore automatic collapse.
-- A finished turn opens the panel for five seconds at the same size as the hover list, up to 580 × 333 points. Version 1.2.0 starts with a preview. The `main` branch opens the exchange directly. Move the pointer inside to keep reading. Privacy mode hides the title and messages. If you are already browsing, the header updates without switching views.
+- A finished turn opens the panel for five seconds at the same size as the hover list, up to 580 × 333 points. Starting with v1.2.1, the panel opens the exchange directly. Move the pointer inside to keep reading. Privacy mode hides the title and messages. If you are already browsing, the header updates without switching views.
 - A yellow sprite means working, green means completed, orange means waiting and red means a failure. A running or waiting session becomes quiet after 15 minutes without updates.
 - Click a row to inspect the latest exchange. Copy the reply or a resume command. Run the command yourself in the original project directory. The arrow attempts to open a Codex desktop thread. Handle prompts and approvals in the original agent.
 - Right-click the menu bar icon for privacy mode, sound, launch at login and quit. Hide project and message text before sharing your screen.
@@ -60,7 +60,7 @@ flowchart TD
 
 1. [Watcher](Sources/Watcher.swift) coalesces file events and checks for new bytes while a client keeps its log open. [Monitor](Sources/Monitor.swift) tracks read offsets. [Session](Sources/Session.swift) maps both log formats to a shared session model.
 2. If [Stop](Sources/CodexHook.swift) arrives first, the app checks `session_id` and `turn_id` against an active turn and records its completion. The final log entry fills in the reply without another alert. If the log records completion first, the app ignores the late hook.
-3. [Application](Sources/Application.swift) uses the first scan as a baseline and chooses at most one alert per subsequent batch. On `main`, [Island](Sources/Island.swift) shows the completed exchange directly when collapsed and preserves the user's view while browsing.
+3. [Application](Sources/Application.swift) uses the first scan as a baseline and chooses at most one alert per subsequent batch. [Island](Sources/Island.swift) shows the completed exchange directly when collapsed and preserves the user's view while browsing.
 
 Future work includes separate client parsers, unified per-turn events and a state machine for hover, pinning and automatic dismissal. The diagram describes the current implementation.
 
@@ -68,7 +68,7 @@ Future work includes separate client parsers, unified per-turn events and a stat
 
 The app reads recent JSONL files under `~/.codex/sessions` and `~/.claude/projects` and titles from `~/.codex/session_index.jsonl`. It supports absolute `CODEX_HOME` and `CLAUDE_CONFIG_DIR` overrides in the process environment. There are no account requirements, license checks, API keys, telemetry or network queries. The Stop command sends only session and turn IDs through a local distributed notification, observable by other local apps in the same login session. Text stays in memory unless you copy it to the system clipboard. Your usual agent service charges still apply.
 
-Session status is inferred from events written by each client. Codex Stop matches an active session and turn in the transcript. The app also watches `task_complete` and `turn_completed`, deduplicating alerts by session and turn ID. It checks known log sizes for appends even when Codex keeps a file open. Log monitoring requires no Codex restart. Reload Codex if it has not picked up new hook settings. Startup skips old alerts and simultaneous updates share a single preview. The app covers files modified in the past seven days. It shows Codex quota **used** when an unexpired rate-limit snapshot exists. It does not monitor browser chats, guess Claude subscription limits or accept permissions on your behalf. Long conversations may have incomplete previews. See [implementation limits](DEVELOPMENT.md).
+Session status is inferred from events written by each client. Codex Stop matches an active session and turn in the transcript. The app also watches `task_complete` and `turn_completed`, deduplicating alerts by session and turn ID. It checks known log sizes for appends even when Codex keeps a file open. Log monitoring requires no Codex restart. Reload Codex if it has not picked up new hook settings. Startup skips old alerts and simultaneous updates share a single alert. The app covers files modified in the past seven days. It shows Codex quota **used** when an unexpired rate-limit snapshot exists. It does not monitor browser chats, guess Claude subscription limits or accept permissions on your behalf. Long conversations may have incomplete previews. See [implementation limits](DEVELOPMENT.md).
 
 ## Automation and website
 
