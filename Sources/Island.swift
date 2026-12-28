@@ -50,7 +50,7 @@ final class Island: ObservableObject {
     }
     var resize: () -> Void = {}
     var openHeight: CGFloat {
-        guard !settings && detail == nil else { return panelHeight }
+        guard !settings else { return panelHeight }
         let rows = CGFloat(min(visible.count, 3))
         let stride = SessionRow.height(hidden: privacy) + 4
         return min(panelHeight, max(194, 108 + rows * stride))
@@ -274,7 +274,11 @@ struct IslandView: View {
     }
 
     private func detail(_ item: Session) -> some View {
-        VStack(spacing: 12) {
+        // Keep a short exchange visible even at the one-row list height.
+        let inline = model.openHeight < 300
+        let question = Text(item.question.isEmpty ? "未记录提问" : item.question)
+        let answer = Text(item.answer.isEmpty ? "暂无文字回复" : item.answer)
+        return VStack(spacing: inline ? 6 : 10) {
             HStack {
                 ToolButton(icon: "chevron.left", label: "返回会话列表") { model.selected = nil }
                 Text(model.privacy ? item.agent.rawValue : item.label).bold().lineLimit(1)
@@ -293,12 +297,18 @@ struct IslandView: View {
                 Text("隐私模式已开启").foregroundStyle(.secondary).frame(maxHeight: .infinity)
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        UserBadge()
-                        Text(item.question.isEmpty ? "未记录提问" : item.question)
+                    VStack(alignment: .leading, spacing: inline ? 5 : 8) {
+                        if inline {
+                            HStack(alignment: .firstTextBaseline) { UserBadge(); question }
+                        } else {
+                            UserBadge()
+                            question
+                        }
                         Divider()
-                        HStack {
+                        HStack(alignment: inline ? .firstTextBaseline : .center) {
                             Text(item.agent.rawValue).font(.caption.bold()).foregroundStyle(.mint)
+                                .fixedSize()
+                            if inline { answer }
                             Spacer()
                             if !item.answer.isEmpty {
                                 ToolButton(icon: "doc.on.doc", label: "复制回复") {
@@ -306,10 +316,11 @@ struct IslandView: View {
                                 }
                             }
                         }
-                        Text(item.answer.isEmpty ? "暂无文字回复" : item.answer)
+                        if !inline { answer }
                         if !item.activity.isEmpty { Text(item.activity).foregroundStyle(item.phase.tint) }
                     }.frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled).lineSpacing(4).padding(16)
+                        .textSelection(.enabled).lineSpacing(4)
+                        .padding(.horizontal, 16).padding(.vertical, inline ? 6 : 10)
                 }.background(.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 14))
             }
         }.padding(.horizontal, 18).padding(.top, 8)

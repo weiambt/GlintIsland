@@ -82,6 +82,7 @@ struct PanelChecks {
         precondition(model.expanded)
         print("PASS reentry cancels close")
         try capture("sessions")
+        let threeRowSize = model.size
         let threeRows = model.openHeight
         precondition(threeRows == 333)
         precondition(model.visible.count == 4 && model.visible.last?.id == fourth.id)
@@ -109,20 +110,24 @@ struct PanelChecks {
         print("PASS three visible rows with fourth accessible")
         model.filter = .claude
         precondition(model.visible.count == 2 && model.openHeight < model.panelHeight)
+        let twoRowSize = model.size
         precondition(model.size == CGSize(width: 580, height: 258))
         try capture("two")
         model.filter = nil
         model.selected = second.id
         precondition(model.detail?.answer == second.answer)
+        precondition(model.size == threeRowSize)
         try capture("detail")
         model.privacy = true
         try capture("private")
         model.selected = nil
         precondition(model.openHeight < 250)
+        let hiddenSize = model.size
         precondition(model.size == CGSize(width: 580, height: 243))
         try capture("hidden")
         model.privacy = false
         model.settings = true
+        precondition(model.size == CGSize(width: 580, height: 412))
         try capture("settings")
         controller.hover(false)
         settle(0.9)
@@ -147,20 +152,22 @@ struct PanelChecks {
         let outside = NSPoint(x: window.frame.minX - 30, y: window.frame.maxY - 60)
         let resting = NSPoint(x: window.frame.midX, y: window.frame.maxY - 100)
         controller.trackPointer(at: resting)
-        let detailSize = CGSize(width: 580, height: 412)
         controller.receive(done)
         precondition(model.expanded && model.autoClosing && model.detail == finished)
-        precondition(model.alert == nil && model.size == detailSize && soundRequests == 1)
+        precondition(model.alert == nil && model.size == threeRowSize && soundRequests == 1)
         for _ in 0..<5 {
             controller.trackPointer(at: resting)
             settle(0.1)
         }
         precondition(model.autoClosing && model.detail == finished && !window.ignoresMouseEvents)
         try capture("completed")
+        model.filter = .codex
+        precondition(model.size == twoRowSize && model.detail == finished)
+        model.filter = nil
         controller.receive(done)
         precondition(soundRequests == 1)
         model.privacy = true
-        precondition(model.detail == finished && model.size == detailSize)
+        precondition(model.detail == finished && model.size == hiddenSize)
         try capture("redacted")
         model.privacy = false
         settle(3)
@@ -171,22 +178,44 @@ struct PanelChecks {
         model.selected = finished.id
         settle(0.5)
         try capture("manual")
-        precondition(!model.autoClosing && model.detail == finished && model.size == detailSize)
+        precondition(!model.autoClosing && model.detail == finished && model.size == threeRowSize)
         model.show(false)
 
         model.muted = true
         controller.trackPointer(at: outside)
         controller.receive(Snapshot(sessions: [first]))
+        model.show(true)
+        let oneRowSize = model.size
+        precondition(oneRowSize == CGSize(width: 580, height: 194))
+        try capture("one")
+        model.show(false)
         finished.completionID = "run-2"
         finished.answer = ""
         controller.receive(Snapshot(sessions: [finished]))
-        precondition(soundRequests == 1 && model.detail == finished && model.size == detailSize)
+        precondition(soundRequests == 1 && model.detail == finished && model.size == oneRowSize)
         finished.answer = "补齐最终结果"
         controller.receive(Snapshot(sessions: [finished]))
         precondition(model.detail?.answer == finished.answer && model.autoClosing)
         controller.trackPointer(at: resting)
-        settle(5.3)
-        precondition(!model.autoClosing && model.detail == finished && model.size == detailSize)
+        try capture("completed-one")
+        let shortReply = scrollView(in: view)!
+        precondition(shortReply.documentView!.bounds.height <= shortReply.contentView.bounds.height + 1)
+        // Keep sampling the simulated cursor through the alert deadline, as the app does.
+        for _ in 0..<53 {
+            controller.trackPointer(at: resting)
+            settle(0.1)
+        }
+        precondition(!model.autoClosing && model.detail == finished && model.size == oneRowSize)
+        finished.answer = String(repeating: "长回复可以滚动阅读。\n", count: 25)
+        controller.receive(Snapshot(sessions: [finished]))
+        settle()
+        let longReply = scrollView(in: view)!
+        let end = longReply.documentView!.bounds.height - longReply.contentView.bounds.height
+        precondition(end > 100)
+        longReply.contentView.scroll(to: CGPoint(x: 0, y: end))
+        settle()
+        precondition(longReply.contentView.bounds.minY > 100 && model.size == oneRowSize)
+        print("PASS short reply visible and long reply scrollable at the one-row size")
         print("PASS delayed transcript updates in place, deliberate hover keeps detail open")
         model.settings = true
         finished.completionID = "run-3"
@@ -203,6 +232,7 @@ struct PanelChecks {
         settle(0.5)
         precondition(model.autoClosing && model.detail == finished && !model.peeking)
         model.pinned = true
+        precondition(model.size == oneRowSize)
         controller.hover(false)
         controller.receive(Snapshot(sessions: [finished, second]))
         var claudeDone = second
@@ -216,12 +246,13 @@ struct PanelChecks {
 
         controller.receive(Snapshot(sessions: [second, finished]))
         controller.receive(Snapshot(sessions: [claudeDone, finished]))
-        precondition(model.detail == claudeDone && model.autoClosing && model.size == detailSize)
+        precondition(model.detail == claudeDone && model.autoClosing && model.size == twoRowSize)
+        try capture("completed-two")
         finished.completionID = "run-5"
         controller.receive(Snapshot(sessions: [claudeDone, finished]))
-        precondition(model.detail == finished && model.autoClosing)
+        precondition(model.detail == finished && model.autoClosing && model.size == twoRowSize)
         model.selected = nil
-        precondition(!model.autoClosing && model.expanded && model.detail == nil)
+        precondition(!model.autoClosing && model.expanded && model.detail == nil && model.size == twoRowSize)
         model.show(false)
         controller.receive(Snapshot(sessions: [claudeDone, finished]))
         precondition(!model.expanded && model.size == compact && soundRequests == 1)
