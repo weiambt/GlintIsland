@@ -81,6 +81,18 @@ final class Island: ObservableObject {
     var visible: [Session] { snapshot.sessions.filter { filter == nil || $0.agent == filter } }
     var detail: Session? { snapshot.sessions.first { $0.id == selected } }
 
+    enum ListStatus: Equatable {
+        case quota(Quota)
+        case counts([Phase: Int])
+    }
+
+    func listStatus(at now: Date) -> ListStatus {
+        if filter == .codex, let quota = snapshot.quotas.last(where: { $0.reset > now }) {
+            return .quota(quota)
+        }
+        return .counts(visible.reduce(into: [:]) { $0[$1.phase, default: 0] += 1 })
+    }
+
     func showCompletion(_ item: Session) {
         selected = item.id
         alert = nil
@@ -241,16 +253,28 @@ struct IslandView: View {
                         .background(current ? Color.white : .clear, in: Capsule())
                 }
                 Spacer()
-                if let quota = model.snapshot.quotas.last {
-                    TimelineView(.everyMinute) { time in
+                TimelineView(.everyMinute) { time in
+                    switch model.listStatus(at: time.date) {
+                    case .quota(let quota):
                         HStack(spacing: 5) {
                             Text("Codex  " + quota.window)
                             Text("已用 \(quota.used)%").foregroundStyle(quota.used >= 85 ? .orange : .mint)
                             Text(quota.remaining(at: time.date) + " 重置")
-                        }.font(.system(size: 11, weight: .medium)).monospacedDigit()
-                            .foregroundStyle(.white.opacity(0.64)).lineLimit(1)
+                        }
+                    case .counts(let counts):
+                        HStack(spacing: 12) {
+                            ForEach([Phase.working, .waiting, .done], id: \.self) { phase in
+                                if let count = counts[phase] {
+                                    HStack(spacing: 4) {
+                                        Text("\(count)").foregroundStyle(phase.tint)
+                                        Text(phase == .waiting ? "待答" : phase.rawValue)
+                                    }
+                                }
+                            }
+                        }
                     }
-                }
+                }.font(.system(size: 11, weight: .medium)).monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.64)).lineLimit(1)
             }.padding(.horizontal, 16).padding(.vertical, 5)
             if model.visible.isEmpty {
                 VStack(spacing: 10) {

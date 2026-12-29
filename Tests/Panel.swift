@@ -81,6 +81,8 @@ struct PanelChecks {
         settle(0.4)
         precondition(model.expanded)
         print("PASS reentry cancels close")
+        let allCounts = Island.ListStatus.counts([.working: 1, .waiting: 1, .done: 2])
+        precondition(model.listStatus(at: now) == allCounts)
         try capture("sessions")
         let threeRowSize = model.size
         let threeRows = model.openHeight
@@ -108,12 +110,30 @@ struct PanelChecks {
         precondition(model.size == CGSize(width: 580, height: threeRows))
         model.snapshot.sessions[0] = first
         print("PASS three visible rows with fourth accessible")
+        model.filter = .codex
+        let quota = model.snapshot.quotas[0]
+        precondition(model.listStatus(at: now) == .quota(quota))
+        let codexCounts = Island.ListStatus.counts([.working: 1, .done: 1])
+        precondition(model.listStatus(at: quota.reset) == codexCounts)
+        model.snapshot.quotas = []
+        precondition(model.listStatus(at: now) == codexCounts)
+        model.snapshot.quotas = [quota]
+        try capture("codex")
         model.filter = .claude
+        precondition(model.listStatus(at: now) == .counts([.waiting: 1, .done: 1]))
+        model.snapshot.sessions[1].phase = .done
+        precondition(model.listStatus(at: now) == .counts([.done: 2]))
+        model.snapshot.sessions[1] = second
+        model.snapshot.sessions = [first, third]
+        precondition(model.listStatus(at: now) == .counts([:]))
+        model.snapshot.sessions = [first, second, third, fourth]
         precondition(model.visible.count == 2 && model.openHeight < model.panelHeight)
         let twoRowSize = model.size
         precondition(model.size == CGSize(width: 580, height: 258))
         try capture("two")
         model.filter = nil
+        precondition(model.listStatus(at: now) == allCounts)
+        print("PASS list status follows All, Codex, Claude and live updates, including missing and expired quota")
         model.selected = second.id
         precondition(model.detail?.answer == second.answer)
         precondition(model.size == threeRowSize)
