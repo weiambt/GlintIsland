@@ -117,6 +117,7 @@ final class Application: NSObject, NSApplicationDelegate {
         if let event = events.first(where: { $0.phase == .done }) ?? events.first {
             if event.phase == .done && (!model.expanded || model.autoClosing) {
                 hoverWork?.cancel()
+                hoverWork = nil
                 model.showCompletion(event)
             } else {
                 model.alert = event
@@ -178,25 +179,30 @@ final class Application: NSObject, NSApplicationDelegate {
         let frame = panel.frame, size = model.size
         let bounds = NSRect(x: frame.midX - size.width/2, y: frame.maxY - size.height,
                             width: size.width, height: size.height)
-        let hit = bounds.insetBy(dx: 0, dy: -0.5).contains(point)
+        // Include the screen's top edge. The exit delay already tolerates a brief overshoot.
+        let hit = point.x >= bounds.minX && point.x < bounds.maxX &&
+            point.y >= bounds.minY && point.y <= bounds.maxY
         if panel.ignoresMouseEvents == hit { panel.ignoresMouseEvents = !hit }
-        // A few points of hysteresis prevent accidental closure along rounded edges.
-        let over = hit || (inside && bounds.insetBy(dx: -5, dy: -5).contains(point))
         // A stationary cursor covered by the new panel shouldn't keep it open.
         if hit && model.autoClosing, let previousPointer, previousPointer != point {
             model.autoClosing = false
         }
-        if over != inside { hover(over) }
+        // Unpinning outside the panel produces no new mouse exit. Arm the delay once.
+        let needsClose = !hit && model.expanded && !model.pinned && !model.autoClosing && hoverWork == nil
+        if hit != inside || needsClose { hover(hit) }
     }
 
     func hover(_ value: Bool) {
         inside = value
         hoverWork?.cancel()
+        hoverWork = nil
         if !value { suppressHover = false }
         model.peeking = value && !model.expanded && !suppressHover
         guard !model.pinned, !suppressHover, model.expanded != value else { return }
         let work = DispatchWorkItem { [weak self] in
-            guard let self, !self.model.pinned, !self.suppressHover, self.inside == value else { return }
+            guard let self else { return }
+            self.hoverWork = nil
+            guard !self.model.pinned, !self.model.autoClosing, !self.suppressHover, self.inside == value else { return }
             if self.model.expanded != value { self.model.show(value) }
         }
         hoverWork = work

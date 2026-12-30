@@ -292,6 +292,45 @@ struct PanelChecks {
             precondition(!model.expanded && window.ignoresMouseEvents)
         }
         print("PASS pointer changes without movement events at top center and sides")
+
+        let top = NSPoint(x: window.frame.midX, y: window.frame.maxY)
+        let side = NSPoint(x: top.x + model.panelWidth / 2 + 3, y: top.y - 80)
+        let below = NSPoint(x: top.x, y: top.y - model.openHeight - 3)
+        for edge in [side, below] {
+            pointer = top
+            settle(0.55)
+            precondition(model.expanded && !model.pinned)
+            pointer = edge
+            settle(0.18)
+            precondition(model.expanded && window.ignoresMouseEvents)
+            pointer = top
+            settle(0.45)
+            precondition(model.expanded && !window.ignoresMouseEvents)
+            pointer = edge
+            settle(0.65)
+            precondition(!model.expanded && window.ignoresMouseEvents)
+        }
+        print("PASS leaving by three points closes the list, quick re-entry cancels close")
+
+        controller.toggle()
+        settle(0.6)
+        precondition(model.pinned && model.expanded)
+        model.pinned = false
+        settle(0.65)
+        precondition(!model.expanded)
+        model.show(true)
+        settle(0.65)
+        precondition(!model.expanded)
+        print("PASS unpin outside and missed exit recover without moving the pointer")
+
+        model.resize = { [weak controller] in controller?.trackPointer(at: pointer) }
+        finished.completionID = "outside"
+        controller.receive(Snapshot(sessions: [finished]))
+        settle(0.7)
+        precondition(model.expanded && model.autoClosing && model.detail == finished)
+        settle(4.7)
+        precondition(!model.expanded)
+        print("PASS stationary outside pointer preserves the five-second completion timer")
         window.orderOut(nil)
     }
 }
